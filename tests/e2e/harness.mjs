@@ -2,7 +2,10 @@
 // Chrome launching, and a tiny pass/fail recorder.
 
 import { createRequire } from 'node:module'
-import { readFile, stat } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { cp, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
 import http from 'node:http'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
@@ -100,4 +103,31 @@ export async function newPage(context) {
     if (message.type() === 'error') page.errors.push(message.text())
   })
   return page
+}
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+
+/**
+ * Builds a throwaway copy of the project in the OS temp folder and returns { dist, write, cleanup }.
+ * `prepare({ read, write, dir })` may change files in the COPY before the build (e.g. mark a tool
+ * available or add a test-only tool module). The working tree is never modified.
+ */
+export async function buildFixture(prepare, { siteUrl = 'https://example.test' } = {}) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'nexaris-fixture-'))
+  for (const entry of ['build', 'src', 'public', 'index.html', 'package.json', 'site.config.js', 'vite.config.js']) {
+    await cp(path.join(repoRoot, entry), path.join(dir, entry), { recursive: true })
+  }
+  await symlink(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'junction')
+  const read = (file) => readFile(path.join(dir, file), 'utf8')
+  const write = async (file, content) => {
+    await mkdir(path.dirname(path.join(dir, file)), { recursive: true })
+    await writeFile(path.join(dir, file), content)
+  }
+  await prepare({ read, write, dir })
+  execFileSync(process.execPath, [path.join(dir, 'node_modules/vite/bin/vite.js'), 'build'], {
+    cwd: dir,
+    env: { ...process.env, SITE_URL: siteUrl },
+    stdio: 'pipe',
+  })
+  return { dist: path.join(dir, 'dist'), read, cleanup: () => rm(dir, { recursive: true, force: true }) }
 }

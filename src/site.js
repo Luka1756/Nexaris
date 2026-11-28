@@ -67,6 +67,10 @@ export function getPages() {
       title: `${tool.name} – ${SITE_NAME}`,
       description: tool.description,
       indexable: true,
+      // Used by the tool page shell and the static fallback.
+      toolId: tool.id,
+      navId: tool.category,
+      help: tool.help ?? null,
     })),
     NOT_FOUND_PAGE,
   ]

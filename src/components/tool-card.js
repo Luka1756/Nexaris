@@ -23,7 +23,8 @@ function keepFavouriteButtonsInSync() {
   })
 }
 
-function createFavouriteButton(tool) {
+export function createFavouriteButton(tool) {
+  keepFavouriteButtonsInSync()
   const button = h(
     'button',
     {
@@ -48,7 +49,6 @@ function createFavouriteButton(tool) {
  * `level` is the heading level for the title (2 or 3), chosen by the surrounding page.
  */
 export function createToolCard(tool, { level = 3, showCategory = false } = {}) {
-  keepFavouriteButtonsInSync()
   const available = isAvailable(tool)
   const title = available ? h('a', { href: toolPath(tool) }, tool.name) : tool.name
   const category = getCategory(tool.category)

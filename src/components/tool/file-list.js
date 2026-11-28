@@ -1,0 +1,66 @@
+import { h } from '../../utils/dom.js'
+import { formatBytes } from '../../utils/format.js'
+import { icon } from '../icons.js'
+
+const THUMBNAIL_MAX_BYTES = 25 * 1024 * 1024
+
+/**
+ * The list of files the user has added.
+ * callbacks: onRemove(index), onMove(index, direction -1|1) (only used when `reorderable`).
+ * Returns { element, render(files, { disabled }) }. Thumbnails use blob URLs that are released on re-render.
+ */
+export function createFileList({ reorderable = false, onRemove, onMove, urls }) {
+  const list = h('ul', { class: 'file-list', 'aria-label': 'Selected files' })
+  const element = h('div', { class: 'file-list-wrap' }, list)
+  const thumbnails = []
+
+  function render(files, { disabled = false } = {}) {
+    for (const url of thumbnails.splice(0)) urls.revoke(url)
+    element.hidden = files.length === 0
+
+    list.replaceChildren(
+      ...files.map((file, index) => {
+        const isImage = file.type.startsWith('image/') && file.size <= THUMBNAIL_MAX_BYTES
+        let visual = h('span', { class: 'file-icon' }, icon('File', 20))
+        if (isImage) {
+          const url = urls.create(file)
+          thumbnails.push(url)
+          visual = h('img', { class: 'file-thumb', src: url, alt: '', loading: 'lazy', decoding: 'async' })
+        }
+        const buttons = []
+        if (reorderable && files.length > 1) {
+          buttons.push(
+            h('button', {
+              type: 'button', class: 'icon-button', disabled: disabled || index === 0,
+              'aria-label': `Move ${file.name} up`, onClick: () => onMove(index, -1),
+            }, icon('ChevronUp', 18)),
+            h('button', {
+              type: 'button', class: 'icon-button', disabled: disabled || index === files.length - 1,
+              'aria-label': `Move ${file.name} down`, onClick: () => onMove(index, 1),
+            }, icon('ChevronDown', 18)),
+          )
+        }
+        buttons.push(
+          h('button', {
+            type: 'button', class: 'icon-button', disabled,
+            'aria-label': `Remove ${file.name}`, onClick: () => onRemove(index),
+          }, icon('X', 18)),
+        )
+        return h(
+          'li',
+          { class: 'file-item', dataset: { fileName: file.name } },
+          visual,
+          h(
+            'span',
+            { class: 'file-meta' },
+            h('span', { class: 'file-name', title: file.name }, file.name),
+            h('span', { class: 'file-size' }, formatBytes(file.size)),
+          ),
+          h('span', { class: 'file-actions' }, buttons),
+        )
+      }),
+    )
+  }
+
+  return { element, render }
+}

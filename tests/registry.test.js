@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CATEGORIES, TOOLS, isAvailable } from '../src/tools/registry.js'
+import { CATEGORIES, TOOLS, getTool, isAvailable } from '../src/tools/registry.js'
 import { SITE_NAME, getPages, resolvePage } from '../src/site.js'
 
 test('registry has the 15 MVP tools with unique ids', () => {
@@ -49,4 +49,14 @@ test('the homepage heading names the site, so the static fallback and the app ag
   const home = getPages().find((page) => page.id === 'home')
   assert.ok(home.heading.startsWith(`${SITE_NAME}:`))
   assert.ok(home.title.includes(SITE_NAME))
+})
+
+test('available tools provide help steps, and tool pages carry them for the static HTML', () => {
+  for (const tool of TOOLS.filter(isAvailable)) {
+    assert.ok(Array.isArray(tool.help?.steps) && tool.help.steps.length > 0, `${tool.id}: missing help.steps`)
+  }
+  for (const page of getPages().filter((entry) => entry.kind === 'tool')) {
+    assert.equal(page.navId, getTool(page.toolId).category)
+    assert.ok(page.help.steps.length > 0)
+  }
 })

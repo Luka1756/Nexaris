@@ -40,6 +40,18 @@ function renderHead(page, siteUrl) {
   return tags.filter(Boolean).join('\n    ')
 }
 
+function renderHelp(help) {
+  if (!help) return ''
+  const steps = (help.steps ?? []).map((step) => `<li>${escapeHtml(step)}</li>`).join('')
+  const faq = (help.faq ?? [])
+    .map((item) => `<h3>${escapeHtml(item.q)}</h3><p>${escapeHtml(item.a)}</p>`)
+    .join('')
+  return [
+    steps ? `<h2>How it works</h2><ol>${steps}</ol>` : '',
+    faq ? `<h2>Questions</h2>${faq}` : '',
+  ].join('')
+}
+
 function renderFallback(page) {
   const links = PRIMARY_NAV.map(
     (item) => `<li><a href="${escapeHtml(item.path)}">${escapeHtml(item.label)}</a></li>`,
@@ -48,6 +60,7 @@ function renderFallback(page) {
     '<main>',
     `<h1>${escapeHtml(page.heading)}</h1>`,
     `<p>${escapeHtml(page.description)}</p>`,
+    renderHelp(page.help),
     `<nav aria-label="Main"><ul>${links}</ul></nav>`,
     '<noscript><p>Nexaris needs JavaScript to run its tools.</p></noscript>',
     '</main>',
