@@ -1,0 +1,4003 @@
+From aa678d08533dab0126c3d4b7f74e124664c514fd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 10:04:02 +0000
+Subject: [PATCH] Add shared tool foundation: tool page shell and file workflow
+
+- Tool page shell with breadcrumb, help from registry data, privacy note,
+  favourite button, lazy-loaded tool modules and static HTML fallback content
+- createFileWorkflow: drop zone, validation (type, size, content sniffing,
+  duplicates), settings panel, progress, cancel, results, previews,
+  before/after comparison, per-file and ZIP downloads
+- Pure utilities with unit tests: files, filenames, format, zip, job, process
+- Browser tests driving test-only tools in a throwaway build; docs added
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HcitLoJmXSknb3AfzMf4kb
+---
+ README.md                             |   1 +
+ build/pages-plugin.js                 |  13 +
+ docs/testing.md                       |  21 +-
+ docs/tool-foundation.md               |  52 ++
+ package.json                          |   2 +-
+ src/components/header.js              |   2 +-
+ src/components/icons.js               |  26 +
+ src/components/tool-card.js           |   4 +-
+ src/components/tool-page.js           |  54 ++
+ src/components/tool/confirm-dialog.js |  43 ++
+ src/components/tool/dropzone.js       |  96 ++++
+ src/components/tool/file-list.js      |  66 +++
+ src/components/tool/file-workflow.js  | 341 ++++++++++++
+ src/components/tool/preview.js        |  86 ++++
+ src/components/tool/settings-panel.js | 163 ++++++
+ src/main.js                           |   6 +-
+ src/pages/tool.js                     |  17 +
+ src/site.js                           |   4 +
+ src/style.css                         |   1 +
+ src/styles/layout.css                 |   2 +-
+ src/styles/tokens.css                 |  15 +
+ src/styles/tool.css                   | 714 ++++++++++++++++++++++++++
+ src/tools/loader.js                   |   9 +
+ src/tools/modules.js                  |   3 +
+ src/tools/registry.js                 |   6 +
+ src/utils/download.js                 |  23 +
+ src/utils/errors.js                   |  26 +
+ src/utils/filenames.js                |  55 ++
+ src/utils/files.js                    | 219 ++++++++
+ src/utils/format.js                   |  23 +
+ src/utils/job.js                      |  81 +++
+ src/utils/object-urls.js              |  19 +
+ src/utils/process.js                  |  36 ++
+ src/utils/zip.js                      | 108 ++++
+ tests/e2e/fixture.mjs                 |  49 +-
+ tests/e2e/foundation.mjs              | 528 +++++++++++++++++++
+ tests/e2e/harness.mjs                 |  32 +-
+ tests/filenames.test.js               |  34 ++
+ tests/files.test.js                   | 134 +++++
+ tests/format.test.js                  |  27 +
+ tests/helpers/png.js                  |  39 ++
+ tests/helpers/zip-reader.js           |  29 ++
+ tests/icons.test.js                   |  23 +
+ tests/job.test.js                     | 132 +++++
+ tests/png.test.js                     |  10 +
+ tests/registry.test.js                |  12 +-
+ tests/tool-loader.test.js             |  14 +
+ tests/zip.test.js                     |  54 ++
+ 48 files changed, 3410 insertions(+), 44 deletions(-)
+ create mode 100644 docs/tool-foundation.md
+ create mode 100644 src/components/tool-page.js
+ create mode 100644 src/components/tool/confirm-dialog.js
+ create mode 100644 src/components/tool/dropzone.js
+ create mode 100644 src/components/tool/file-list.js
+ create mode 100644 src/components/tool/file-workflow.js
+ create mode 100644 src/components/tool/preview.js
+ create mode 100644 src/components/tool/settings-panel.js
+ create mode 100644 src/pages/tool.js
+ create mode 100644 src/styles/tool.css
+ create mode 100644 src/tools/loader.js
+ create mode 100644 src/tools/modules.js
+ create mode 100644 src/utils/download.js
+ create mode 100644 src/utils/errors.js
+ create mode 100644 src/utils/filenames.js
+ create mode 100644 src/utils/files.js
+ create mode 100644 src/utils/format.js
+ create mode 100644 src/utils/job.js
+ create mode 100644 src/utils/object-urls.js
+ create mode 100644 src/utils/process.js
+ create mode 100644 src/utils/zip.js
+ create mode 100644 tests/e2e/foundation.mjs
+ create mode 100644 tests/filenames.test.js
+ create mode 100644 tests/files.test.js
+ create mode 100644 tests/format.test.js
+ create mode 100644 tests/helpers/png.js
+ create mode 100644 tests/helpers/zip-reader.js
+ create mode 100644 tests/icons.test.js
+ create mode 100644 tests/job.test.js
+ create mode 100644 tests/png.test.js
+ create mode 100644 tests/tool-loader.test.js
+ create mode 100644 tests/zip.test.js
+
+diff --git a/README.md b/README.md
+index a3e37c1..6403a6a 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,7 @@ Every page is a real HTML file with its own URL (`/`, `/convert/`, `/edit/`, `/c
+ - `src/tools/registry.js` is the single source of truth for categories and tools. The homepage, category pages, search, favourites, sitemap and tool pages are all derived from it.
+ - `src/site.js` lists the pages. `build/pages-plugin.js` turns that list into HTML files at build time (title, description, Open Graph, canonical, a readable fallback inside `#app`) plus `robots.txt` and `sitemap.xml`.
+ - `src/main.js` renders the interactive page for the current URL using small DOM helpers (`src/utils/dom.js`). User-controlled strings are always inserted as text, never as markup.
++- Tool pages share one shell and a reusable file workflow (drop zone, validation, settings, progress, previews, downloads). See [docs/tool-foundation.md](docs/tool-foundation.md) for how to add a tool.
+ - Favourites and recently used tools live in this browser's `localStorage` only. "Recently used" stays empty until a tool records real use with `recordRecent(id)`.
+ 
+ ```text
+diff --git a/build/pages-plugin.js b/build/pages-plugin.js
+index acafa78..4cfa675 100644
+--- a/build/pages-plugin.js
++++ b/build/pages-plugin.js
+@@ -40,6 +40,18 @@ function renderHead(page, siteUrl) {
+   return tags.filter(Boolean).join('\n    ')
+ }
+ 
++function renderHelp(help) {
++  if (!help) return ''
++  const steps = (help.steps ?? []).map((step) => `<li>${escapeHtml(step)}</li>`).join('')
++  const faq = (help.faq ?? [])
++    .map((item) => `<h3>${escapeHtml(item.q)}</h3><p>${escapeHtml(item.a)}</p>`)
++    .join('')
++  return [
++    steps ? `<h2>How it works</h2><ol>${steps}</ol>` : '',
++    faq ? `<h2>Questions</h2>${faq}` : '',
++  ].join('')
++}
++
+ function renderFallback(page) {
+   const links = PRIMARY_NAV.map(
+     (item) => `<li><a href="${escapeHtml(item.path)}">${escapeHtml(item.label)}</a></li>`,
+@@ -48,6 +60,7 @@ function renderFallback(page) {
+     '<main>',
+     `<h1>${escapeHtml(page.heading)}</h1>`,
+     `<p>${escapeHtml(page.description)}</p>`,
++    renderHelp(page.help),
+     `<nav aria-label="Main"><ul>${links}</ul></nav>`,
+     '<noscript><p>Nexaris needs JavaScript to run its tools.</p></noscript>',
+     '</main>',
+diff --git a/docs/testing.md b/docs/testing.md
+index c5d646a..827be2f 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -14,12 +14,14 @@ Runs `tests/*.test.js` with Node's built-in runner (no extra dependencies): regi
+ npm run test:e2e
+ ```
+ 
+-This builds the site, then runs two scripts in headless Chrome against `dist/`:
++This builds the site, then runs three scripts in headless Chrome against `dist/`:
+ 
+ - `tests/e2e/run.mjs` checks the real site as built.
+ - `tests/e2e/fixture.mjs` builds a throwaway copy in the OS temp folder with one tool marked available, to test what is invisible while every tool is "coming soon" (tool-page generation, canonical and sitemap output, links, "Recently used"). Your working tree is never modified.
+ 
+-Both use a small static server (`tests/e2e/harness.mjs`) that behaves like production hosting: directory index files, trailing-slash redirects, and a real 404 status with `404.html`.
++- `tests/e2e/foundation.mjs` builds a throwaway copy with two test-only tools added and drives the real tool page and file workflow (see below). The test tools never exist in the real site.
++
++All use a small static server (`tests/e2e/harness.mjs`) that behaves like production hosting: directory index files, trailing-slash redirects, and a real 404 status with `404.html`.
+ 
+ ### Requirements
+ 
+@@ -37,18 +39,19 @@ Both use a small static server (`tests/e2e/harness.mjs`) that behaves like produ
+ - Keyboard: skip link, and a visible focus indicator on every tab stop.
+ - A 320 px wide screen with reduced motion.
+ 
++### What `foundation.mjs` covers
++
++Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite, help, FAQ); drop zone (browse, synthetic drag and drop, drop outside the zone, keyboard file picker); validation messages (type, empty, size, content, duplicate, count, single-file replace); settings (conditional fields, inline errors, blocked run); run, results, individual downloads (name and bytes), ZIP download (read back and checked with `unzip -t`), before/after slider by keyboard, previews, partial and total failures, generic error text, progress, cancel, locked controls, double-run guard, stale results, recents recorded only on success, reorder, confirm dialog, large-file note, responsive layout at 320/375/768/1280 px and axe in light and dark.
++
+ ### Baseline
+ 
+-Recorded 2026-11-16 on Chrome 153, Node 22, for the Phase 1 branch:
++Recorded 2026-11-28 on Chrome 153, Node 22, for the shared tool foundation branch:
+ 
+ | Suite | Result |
+ |---|---|
+-| Unit tests | 19 passed, 0 failed |
+-| Browser tests (`run.mjs`) | 279 passed, 0 failed |
++| Unit tests | 60 passed, 0 failed |
++| Browser tests (`run.mjs`) | 281 passed, 0 failed |
+ | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
++| Foundation tests (`foundation.mjs`) | 173 passed, 0 failed |
+ 
+ Exact counts will change as pages and tools are added; what matters is that the failure count stays at zero.
+-
+-### When a test fails
+-
+-Failures print as `FAIL <page/viewport> <check> -> <detail>`. Run `SHOTS_DIR=./shots npm run test:e2e` to see the pages. Playwright refuses to click elements marked `aria-disabled`; the tests use `click({ force: true })` where a real user can still click them.
+diff --git a/docs/tool-foundation.md b/docs/tool-foundation.md
+new file mode 100644
+index 0000000..d514307
+--- /dev/null
++++ b/docs/tool-foundation.md
+@@ -0,0 +1,52 @@
++# Tool foundation
++
++Every tool shares one page shell and, for tools that take files in and produce files out, one workflow. A tool is a small config plus a processing function; the shared code does the rest.
++
++## Layers
++
++1. **Tool page shell** (`src/components/tool-page.js`, `src/pages/tool.js`): breadcrumb, title, description, privacy note, favourite button, workspace, and help (steps, FAQ, notes) from the registry. The tool's code is loaded lazily from `src/tools/<category>/<id>.js` (`src/tools/modules.js` + `src/tools/loader.js`), so each tool is its own chunk.
++2. **File workflow** (`src/components/tool/file-workflow.js`) for the 12 file-based tools: drop zone, validation, file list, settings, run, progress, cancel, results, previews, downloads.
++3. **Reusable pieces** (`src/components/tool/`): `dropzone`, `file-list`, `settings-panel`, `preview` (output previews and the before/after comparison), `confirm-dialog`. The Create tools (QR, gradient, palette) can use the shell and the settings panel without the file workflow.
++4. **Pure utilities** (`src/utils/`, unit tested): `files` (validation and content sniffing), `filenames`, `format`, `zip`, `job` (run state machine), `process`, `errors`, `download`, `object-urls`.
++
++## Adding a tool
++
++1. In `src/tools/registry.js`, set `status: 'available'` and add `help: { steps: [...], faq?: [...], notes?: [...] }`. A unit test fails if an available tool has no steps. Set `privacy` only if the tool sends data anywhere, and say exactly what and why.
++2. Put processing logic in `src/lib/<domain>/` (pure functions, unit tested) and the tool UI in `src/tools/<category>/<id>.js`:
++
++```js
++import { createFileWorkflow } from '../../components/tool/file-workflow.js'
++import { ToolError } from '../../utils/errors.js'
++import { processEach } from '../../utils/process.js'
++
++export default createFileWorkflow({
++  accept: { extensions: ['png', 'jpg'], mimeTypes: ['image/png', 'image/jpeg'], label: 'PNG or JPG images' },
++  settings: [{ id: 'quality', type: 'range', label: 'Quality', min: 1, max: 100, default: 80 }],
++  runLabel: 'Compress',
++  compare: true,
++  async process(files, settings, { signal, onProgress }) {
++    return processEach(files, async (file) => ({ name: '…', blob: await compress(file, settings) }), { signal, onProgress })
++  },
++})
++```
++
++Throw `ToolError('message')` for problems the user should read; any other error shows a generic message so internals never reach the page. Call `throwIfAborted(signal)` between long steps so Cancel works. Report progress only when you really know it.
++
++Non-file tools export `default (ctx) => HTMLElement` and call `ctx.recordUse()` after a successful use.
++
++## Behaviour decisions
++
++- **No default limits.** Size or count caps are set per tool only for a real technical reason, and are stated in the drop zone. Files of 100 MB or more get a non-blocking "may be slow" note.
++- **Validation** checks extension or MIME type, rejects empty files and duplicates, and sniffs the first bytes: a file is rejected by content only when it is positively identified as a different known type than the tool accepts (a PDF renamed `.png`). Unrecognised content is allowed through and the tool must handle files it cannot decode.
++- **Single-file tools** use the first file and replace the previous one.
++- **Processing** is honest: progress is shown only when the tool reports it, otherwise an indeterminate bar. Controls are locked while running, a second run cannot start, Cancel takes effect immediately and a cancelled run never shows late results.
++- **Results** are cleared when the file list changes and marked out of date when settings change. A tool is added to "Recently used" only after a successful run.
++- **Downloads** use sanitised, sensible names. Several outputs can be downloaded together as a ZIP built in the browser (stored, no compression, no ZIP64: at most 65,535 files and under 4 GiB).
++- **Privacy**: everything runs in the browser. The shell shows "not uploaded to a server" by default; a tool that ever sends data must override this.
++
++## Known limitations
++
++- PDF results are shown as a document card with an "Open in a new tab" link, not an embedded viewer.
++- Dropping a folder is not supported.
++- Download behaviour on Safari and iOS was not tested.
++- There is no real tool yet, so the foundation is exercised by test-only tools (see `docs/testing.md`).
+diff --git a/package.json b/package.json
+index 89efce6..614239b 100644
+--- a/package.json
++++ b/package.json
+@@ -11,7 +11,7 @@
+     "build": "vite build",
+     "preview": "vite preview",
+     "test": "node --test \"tests/*.test.js\"",
+-    "test:e2e": "npm run build && node tests/e2e/run.mjs && node tests/e2e/fixture.mjs"
++    "test:e2e": "npm run build && node tests/e2e/run.mjs && node tests/e2e/fixture.mjs && node tests/e2e/foundation.mjs"
+   },
+   "dependencies": {
+     "lucide": "^1.73.0"
+diff --git a/src/components/header.js b/src/components/header.js
+index 0f6f630..a404649 100644
+--- a/src/components/header.js
++++ b/src/components/header.js
+@@ -18,7 +18,7 @@ export function createHeader(page) {
+         h(
+           'li',
+           {},
+-          h('a', { href: item.path, 'aria-current': item.id === page.id ? 'page' : null }, item.label),
++          h('a', { href: item.path, 'aria-current': item.id === page.id ? 'page' : item.id === page.navId ? 'true' : null }, item.label),
+         ),
+       ),
+     ),
+diff --git a/src/components/icons.js b/src/components/icons.js
+index 1a905d0..f821c23 100644
+--- a/src/components/icons.js
++++ b/src/components/icons.js
+@@ -3,6 +3,18 @@
+ 
+ import {
+   createElement,
++  ChevronDown,
++  ChevronUp,
++  CircleAlert,
++  CircleCheck,
++  Download,
++  File,
++  FileText,
++  Plus,
++  ShieldCheck,
++  TriangleAlert,
++  Trash2,
++  Upload,
+   ArrowRight,
+   Blend,
+   Crop,
+@@ -10,6 +22,7 @@ import {
+   FileImage,
+   FilePlus2,
+   ImageUp,
++  Info,
+   Menu,
+   Merge,
+   Minimize2,
+@@ -29,6 +42,18 @@ import {
+ } from 'lucide'
+ 
+ const ICONS = {
++  ChevronDown,
++  ChevronUp,
++  CircleAlert,
++  CircleCheck,
++  Download,
++  File,
++  FileText,
++  Plus,
++  ShieldCheck,
++  TriangleAlert,
++  Trash2,
++  Upload,
+   ArrowRight,
+   Blend,
+   Crop,
+@@ -36,6 +61,7 @@ const ICONS = {
+   FileImage,
+   FilePlus2,
+   ImageUp,
++  Info,
+   Menu,
+   Merge,
+   Minimize2,
+diff --git a/src/components/tool-card.js b/src/components/tool-card.js
+index 3c49468..0ce06b0 100644
+--- a/src/components/tool-card.js
++++ b/src/components/tool-card.js
+@@ -23,7 +23,8 @@ function keepFavouriteButtonsInSync() {
+   })
+ }
+ 
+-function createFavouriteButton(tool) {
++export function createFavouriteButton(tool) {
++  keepFavouriteButtonsInSync()
+   const button = h(
+     'button',
+     {
+@@ -48,7 +49,6 @@ function createFavouriteButton(tool) {
+  * `level` is the heading level for the title (2 or 3), chosen by the surrounding page.
+  */
+ export function createToolCard(tool, { level = 3, showCategory = false } = {}) {
+-  keepFavouriteButtonsInSync()
+   const available = isAvailable(tool)
+   const title = available ? h('a', { href: toolPath(tool) }, tool.name) : tool.name
+   const category = getCategory(tool.category)
+diff --git a/src/components/tool-page.js b/src/components/tool-page.js
+new file mode 100644
+index 0000000..378dc4f
+--- /dev/null
++++ b/src/components/tool-page.js
+@@ -0,0 +1,54 @@
++import { getCategory } from '../tools/registry.js'
++import { h } from '../utils/dom.js'
++import { icon } from './icons.js'
++import { createFavouriteButton } from './tool-card.js'
++
++export const DEFAULT_PRIVACY =
++  'Your files are processed in your browser on this device. They are not uploaded to a server.'
++
++/**
++ * The shared page for every tool: breadcrumb, title, description, privacy note, favourite button,
++ * the workspace, and help (steps, FAQ, notes) from the registry.
++ * `loadWorkspace` returns a Promise of the tool's element; it is shown after loading.
++ */
++export function createToolPage(tool, loadWorkspace) {
++  const category = getCategory(tool.category)
++  const workspace = h('section', { class: 'tool-workspace', 'aria-label': `${tool.name} workspace` },
++    h('p', { class: 'tool-loading', role: 'status' }, 'Loading tool…'))
++
++  loadWorkspace().then(
++    (node) => workspace.replaceChildren(node),
++    () => {
++      workspace.replaceChildren(
++        h('div', { class: 'callout callout-error', role: 'alert' }, icon('CircleAlert', 20),
++          h('div', {}, h('p', { class: 'callout-title' }, 'This tool could not be loaded'),
++            h('p', {}, 'Check your connection and reload the page to try again.'))))
++    },
++  )
++
++  const help = tool.help ?? {}
++  const faq = help.faq ?? []
++  const notes = help.notes ?? []
++
++  return h('div', { class: 'container page tool-page' },
++    h('nav', { class: 'breadcrumb', 'aria-label': 'Breadcrumb' },
++      h('ol', {},
++        h('li', {}, h('a', { href: '/' }, 'Home')),
++        h('li', {}, h('a', { href: category.path }, category.name)),
++        h('li', {}, h('span', { 'aria-current': 'page' }, tool.name)))),
++    h('header', { class: 'tool-header' },
++      h('div', { class: 'tool-title' },
++        h('span', { class: 'tool-title-icon' }, icon(tool.icon, 26)),
++        h('div', {}, h('h1', {}, tool.name), h('p', { class: 'tool-description' }, tool.description))),
++      createFavouriteButton(tool)),
++    h('p', { class: 'tool-privacy' }, icon('ShieldCheck', 18), tool.privacy ?? DEFAULT_PRIVACY),
++    workspace,
++    h('section', { class: 'tool-help', 'aria-labelledby': 'help-heading' },
++      h('h2', { id: 'help-heading' }, 'How it works'),
++      h('ol', { class: 'help-steps' }, (help.steps ?? []).map((step) => h('li', {}, step))),
++      notes.length ? h('ul', { class: 'help-notes' }, notes.map((note) => h('li', {}, note))) : null,
++      faq.length
++        ? h('div', { class: 'help-faq' }, h('h2', {}, 'Questions'),
++            faq.map((item) => h('details', {}, h('summary', {}, item.q), h('p', {}, item.a))))
++        : null))
++}
+diff --git a/src/components/tool/confirm-dialog.js b/src/components/tool/confirm-dialog.js
+new file mode 100644
+index 0000000..f2b643c
+--- /dev/null
++++ b/src/components/tool/confirm-dialog.js
+@@ -0,0 +1,43 @@
++import { h } from '../../utils/dom.js'
++
++/**
++ * Asks the user to confirm an action in a modal <dialog> (focus is trapped and Escape cancels, both
++ * handled by the browser). Resolves true if confirmed, false if cancelled in any way.
++ * Focus returns to the element that was focused before.
++ */
++export function confirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel' }) {
++  return new Promise((resolve) => {
++    const previous = document.activeElement
++    const titleId = `dialog-title-${Math.random().toString(36).slice(2, 8)}`
++    const cancel = h('button', { type: 'button', class: 'button button-secondary', value: 'cancel' }, cancelLabel)
++    const confirm = h('button', { type: 'button', class: 'button button-primary', value: 'confirm' }, confirmLabel)
++    const dialog = h(
++      'dialog',
++      { class: 'confirm-dialog', 'aria-labelledby': titleId },
++      h('h2', { id: titleId }, title),
++      h('p', {}, message),
++      h('div', { class: 'confirm-dialog-actions' }, cancel, confirm),
++    )
++
++    let answer = false
++    confirm.addEventListener('click', () => {
++      answer = true
++      dialog.close()
++    })
++    cancel.addEventListener('click', () => dialog.close())
++    // A click on the backdrop targets the dialog element itself.
++    dialog.addEventListener('click', (event) => {
++      if (event.target === dialog) dialog.close()
++    })
++    dialog.addEventListener('close', () => {
++      dialog.remove()
++      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
++      resolve(answer)
++    })
++
++    document.body.append(dialog)
++    dialog.showModal()
++    // Cancel is the safe default for a destructive action.
++    cancel.focus()
++  })
++}
+diff --git a/src/components/tool/dropzone.js b/src/components/tool/dropzone.js
+new file mode 100644
+index 0000000..221031f
+--- /dev/null
++++ b/src/components/tool/dropzone.js
+@@ -0,0 +1,96 @@
++import { h } from '../../utils/dom.js'
++import { acceptAttribute, describeAccept } from '../../utils/files.js'
++import { icon } from '../icons.js'
++
++let documentGuardInstalled = false
++
++// Dropping a file outside the drop zone would make the browser navigate away to the file and lose
++// the user's work. Cancel the default for file drags everywhere; the drop zone handles its own drops.
++function installDocumentGuard() {
++  if (documentGuardInstalled) return
++  documentGuardInstalled = true
++  const hasFiles = (event) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
++  for (const type of ['dragover', 'drop']) {
++    document.addEventListener(type, (event) => {
++      if (hasFiles(event)) event.preventDefault()
++    })
++  }
++}
++
++/**
++ * Drop zone with a real "Choose files" button (keyboard and screen reader friendly).
++ * onFiles(File[]) is called for both drops and the file picker.
++ * Returns { element, setDisabled(bool), openPicker() }.
++ */
++export function createDropzone({ accept, multiple = true, onFiles, hint = '' }) {
++  installDocumentGuard()
++
++  const noun = multiple ? 'files' : 'a file'
++  const input = h('input', {
++    type: 'file',
++    class: 'dropzone-input',
++    hidden: true,
++    multiple,
++    accept: acceptAttribute(accept) || null,
++    'aria-hidden': 'true',
++    tabindex: '-1',
++  })
++  const button = h(
++    'button',
++    { type: 'button', class: 'button button-primary', onClick: () => input.click() },
++    icon('Upload', 18),
++    multiple ? 'Choose files' : 'Choose a file',
++  )
++  const element = h(
++    'div',
++    { class: 'dropzone', role: 'group', 'aria-label': 'Add files' },
++    h('span', { class: 'dropzone-icon' }, icon('Upload', 28)),
++    h('p', { class: 'dropzone-title' }, `Drag and drop ${noun} here`),
++    h('p', { class: 'dropzone-or' }, 'or'),
++    button,
++    h('p', { class: 'dropzone-hint' }, [`Accepted: ${describeAccept(accept)}.`, hint ? ` ${hint}` : '']),
++    input,
++  )
++
++  let disabled = false
++  let depth = 0
++
++  input.addEventListener('change', () => {
++    const files = Array.from(input.files ?? [])
++    // Clear the value so choosing the same file again still fires `change`.
++    input.value = ''
++    if (!disabled && files.length > 0) onFiles(files)
++  })
++
++  element.addEventListener('dragenter', (event) => {
++    event.preventDefault()
++    depth++
++    if (!disabled) element.classList.add('is-dragover')
++  })
++  element.addEventListener('dragover', (event) => {
++    event.preventDefault()
++    if (event.dataTransfer) event.dataTransfer.dropEffect = disabled ? 'none' : 'copy'
++  })
++  element.addEventListener('dragleave', () => {
++    depth = Math.max(0, depth - 1)
++    if (depth === 0) element.classList.remove('is-dragover')
++  })
++  element.addEventListener('drop', (event) => {
++    event.preventDefault()
++    depth = 0
++    element.classList.remove('is-dragover')
++    const files = Array.from(event.dataTransfer?.files ?? [])
++    if (!disabled && files.length > 0) onFiles(files)
++  })
++
++  return {
++    element,
++    openPicker: () => input.click(),
++    setDisabled(value) {
++      disabled = value
++      button.disabled = value
++      element.classList.toggle('is-disabled', value)
++      if (value) element.classList.remove('is-dragover')
++    },
++  }
++}
+diff --git a/src/components/tool/file-list.js b/src/components/tool/file-list.js
+new file mode 100644
+index 0000000..7573960
+--- /dev/null
++++ b/src/components/tool/file-list.js
+@@ -0,0 +1,66 @@
++import { h } from '../../utils/dom.js'
++import { formatBytes } from '../../utils/format.js'
++import { icon } from '../icons.js'
++
++const THUMBNAIL_MAX_BYTES = 25 * 1024 * 1024
++
++/**
++ * The list of files the user has added.
++ * callbacks: onRemove(index), onMove(index, direction -1|1) (only used when `reorderable`).
++ * Returns { element, render(files, { disabled }) }. Thumbnails use blob URLs that are released on re-render.
++ */
++export function createFileList({ reorderable = false, onRemove, onMove, urls }) {
++  const list = h('ul', { class: 'file-list', 'aria-label': 'Selected files' })
++  const element = h('div', { class: 'file-list-wrap' }, list)
++  const thumbnails = []
++
++  function render(files, { disabled = false } = {}) {
++    for (const url of thumbnails.splice(0)) urls.revoke(url)
++    element.hidden = files.length === 0
++
++    list.replaceChildren(
++      ...files.map((file, index) => {
++        const isImage = file.type.startsWith('image/') && file.size <= THUMBNAIL_MAX_BYTES
++        let visual = h('span', { class: 'file-icon' }, icon('File', 20))
++        if (isImage) {
++          const url = urls.create(file)
++          thumbnails.push(url)
++          visual = h('img', { class: 'file-thumb', src: url, alt: '', loading: 'lazy', decoding: 'async' })
++        }
++        const buttons = []
++        if (reorderable && files.length > 1) {
++          buttons.push(
++            h('button', {
++              type: 'button', class: 'icon-button', disabled: disabled || index === 0,
++              'aria-label': `Move ${file.name} up`, onClick: () => onMove(index, -1),
++            }, icon('ChevronUp', 18)),
++            h('button', {
++              type: 'button', class: 'icon-button', disabled: disabled || index === files.length - 1,
++              'aria-label': `Move ${file.name} down`, onClick: () => onMove(index, 1),
++            }, icon('ChevronDown', 18)),
++          )
++        }
++        buttons.push(
++          h('button', {
++            type: 'button', class: 'icon-button', disabled,
++            'aria-label': `Remove ${file.name}`, onClick: () => onRemove(index),
++          }, icon('X', 18)),
++        )
++        return h(
++          'li',
++          { class: 'file-item', dataset: { fileName: file.name } },
++          visual,
++          h(
++            'span',
++            { class: 'file-meta' },
++            h('span', { class: 'file-name', title: file.name }, file.name),
++            h('span', { class: 'file-size' }, formatBytes(file.size)),
++          ),
++          h('span', { class: 'file-actions' }, buttons),
++        )
++      }),
++    )
++  }
++
++  return { element, render }
++}
+diff --git a/src/components/tool/file-workflow.js b/src/components/tool/file-workflow.js
+new file mode 100644
+index 0000000..1de353f
+--- /dev/null
++++ b/src/components/tool/file-workflow.js
+@@ -0,0 +1,341 @@
++// The standard workflow for tools that take files in and produce files out:
++//
++//   add files -> choose settings -> run -> preview and download results
++//
++// A tool supplies a config and a process() function; everything else (drop zone, validation,
++// settings, progress, cancel, errors, previews, downloads) is shared and behaves the same everywhere.
++//
++//   export default createFileWorkflow({
++//     accept: { extensions: ['png', 'jpg'], mimeTypes: ['image/png', 'image/jpeg'], label: 'PNG or JPG images' },
++//     multiple: true,                     // default true
++//     maxFileSize: null, maxFiles: null,  // no limit unless the tool has a technical reason (state it in `hint`)
++//     reorderable: false,                 // show move up/down (merging, page order)
++//     settings: [ ...fields (see settings-panel.js) ],
++//     runLabel: 'Convert',
++//     validateRun(files, settings) {},    // optional: return a message to block running, or ''
++//     compare: false,                     // before/after slider when one image goes in and one comes out
++//     zipName: 'converted-images.zip',
++//     async process(files, settings, { signal, onProgress }) {
++//       // return [{ name, blob }, ...] or { outputs, failures }
++//       // throw ToolError('...') for a problem the user should read; call throwIfAborted(signal) between steps
++//     },
++//   })
++//
++// The module's default export is `(ctx) => HTMLElement`; src/pages/tool.js calls it.
++
++import { h } from '../../utils/dom.js'
++import { downloadAsZip, downloadBlob } from '../../utils/download.js'
++import { describeError } from '../../utils/errors.js'
++import { checkFileContents, isLargeFile, validateFiles, describeAccept } from '../../utils/files.js'
++import { describeSizeChange, formatBytes, pluralise } from '../../utils/format.js'
++import { createJob } from '../../utils/job.js'
++import { createObjectUrlStore } from '../../utils/object-urls.js'
++import { normaliseResult } from '../../utils/process.js'
++import { sanitizeFilename } from '../../utils/filenames.js'
++import { icon } from '../icons.js'
++import { showToast } from '../toast.js'
++import { confirmDialog } from './confirm-dialog.js'
++import { createDropzone } from './dropzone.js'
++import { createFileList } from './file-list.js'
++import { createComparison, createOutputPreview } from './preview.js'
++import { createSettingsPanel } from './settings-panel.js'
++
++export function createFileWorkflow(config) {
++  const {
++    accept = {},
++    multiple = true,
++    maxFileSize = null,
++    maxFiles = null,
++    reorderable = false,
++    settings: settingFields = [],
++    runLabel = 'Process',
++    validateRun = null,
++    compare = false,
++    zipName = 'nexaris-files.zip',
++    hint = '',
++    process,
++  } = config
++
++  return function mount(ctx = {}) {
++    const urls = createObjectUrlStore() // input thumbnails
++    const resultUrls = createObjectUrlStore() // result previews
++    const job = createJob()
++    let files = []
++    let results = null // { outputs, failures }
++    let zipping = false
++    let stale = false
++
++    // ── Pieces ──────────────────────────────────────────────
++    const rules = { accept, multiple, maxFileSize, maxFiles }
++    const limitNote = [
++      maxFileSize ? `Up to ${formatBytes(maxFileSize)} per file.` : '',
++      multiple && maxFiles ? `Up to ${maxFiles} files at once.` : '',
++      hint,
++    ].filter(Boolean).join(' ')
++
++    const dropzone = createDropzone({ accept, multiple, hint: limitNote, onFiles: addFiles })
++    const fileList = createFileList({
++      reorderable, urls,
++      onRemove: (index) => {
++        setFiles(files.filter((_, i) => i !== index), 'removed')
++        // The button that was clicked is gone; keep keyboard focus in the list, or on the drop zone.
++        const remaining = element.querySelectorAll('.file-item .icon-button[aria-label^="Remove"]')
++        const target = remaining[Math.min(index, remaining.length - 1)] ?? element.querySelector('.dropzone button')
++        target?.focus()
++      },
++      onMove: (index, direction) => {
++        const next = files.slice()
++        ;[next[index], next[index + direction]] = [next[index + direction], next[index]]
++        setFiles(next, 'moved')
++      },
++    })
++    const panel = createSettingsPanel(settingFields, {
++      onChange: () => {
++        if (results && !stale) {
++          stale = true
++          renderResults()
++        }
++        updateRunState({ list: false })
++      },
++    })
++
++    const alerts = h('div', { class: 'tool-alerts' })
++    const largeNote = h('p', { class: 'tool-note', hidden: true }, icon('TriangleAlert', 16),
++      ' Files this large may be slow to process and use a lot of memory in your browser.')
++    const fileCount = h('p', { class: 'file-count', hidden: true })
++    const clearButton = h('button', { type: 'button', class: 'button button-secondary button-small', hidden: true, onClick: onClearAll }, icon('Trash2', 16), 'Clear all')
++    const announcer = h('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite' })
++
++    const runButton = h('button', { type: 'button', class: 'button button-primary button-large run-button', 'aria-disabled': 'true', onClick: run }, runLabel)
++    const cancelButton = h('button', { type: 'button', class: 'button button-secondary button-large', hidden: true, onClick: onCancel }, 'Cancel')
++    const hintText = h('p', { class: 'run-hint', id: `run-hint-${Math.random().toString(36).slice(2, 7)}` })
++    runButton.setAttribute('aria-describedby', hintText.id)
++    const progressBar = h('progress', { class: 'tool-progress', max: '1', 'aria-label': 'Processing progress' })
++    const progressText = h('span', { class: 'progress-text', 'aria-hidden': 'true' })
++    const progressRow = h('div', { class: 'progress-row', hidden: true }, progressBar, progressText)
++    const results$ = h('section', { class: 'results', 'aria-labelledby': 'results-heading', hidden: true })
++
++    const filesCard = h('section', { class: 'tool-card-panel', 'aria-labelledby': 'files-heading' },
++      h('div', { class: 'panel-head' }, h('h2', { class: 'panel-title', id: 'files-heading' }, multiple ? 'Your files' : 'Your file'), fileCount, clearButton),
++      dropzone.element, largeNote, fileList.element)
++    const settingsCard = h('div', { class: 'tool-card-panel' }, panel.element)
++
++    const element = h('div', { class: 'file-workflow' },
++      alerts,
++      h('div', { class: 'workflow-grid' }, filesCard, settingsCard),
++      h('div', { class: 'run-bar' }, h('div', { class: 'run-actions' }, runButton, cancelButton), progressRow, hintText),
++      results$, announcer)
++
++    // ── Behaviour ───────────────────────────────────────────
++    const announce = (message) => { announcer.textContent = ''; setTimeout(() => { announcer.textContent = message }, 30) }
++
++    function showAlerts(messages, { kind = 'error', title = '' } = {}) {
++      alerts.replaceChildren()
++      if (messages.length === 0) return
++      const list = h('ul', {}, messages.map((m) => h('li', {}, m)))
++      alerts.append(h('div', { class: `callout callout-${kind}`, role: kind === 'error' ? 'alert' : 'status' },
++        icon(kind === 'error' ? 'CircleAlert' : 'Info', 20),
++        h('div', {}, title ? h('p', { class: 'callout-title' }, title) : null, list)))
++    }
++
++    function clearResults() {
++      results = null
++      stale = false
++      resultUrls.revokeAll()
++      results$.hidden = true
++      results$.replaceChildren()
++    }
++
++    function problem() {
++      if (files.length === 0) return multiple ? 'Add at least one file to continue.' : 'Add a file to continue.'
++      if (!panel.isValid()) return 'Fix the highlighted settings to continue.'
++      return validateRun?.(files, panel.getValues()) || ''
++    }
++
++    function updateRunState({ list = true } = {}) {
++      const running = job.snapshot.state === 'running'
++      const reason = running ? '' : problem()
++      runButton.setAttribute('aria-disabled', String(running || Boolean(reason)))
++      runButton.textContent = running ? 'Processing…' : runLabel
++      cancelButton.hidden = !running
++      hintText.textContent = running ? '' : reason
++      hintText.hidden = running || !reason
++      dropzone.setDisabled(running)
++      panel.setDisabled(running)
++      clearButton.disabled = running
++      if (list) fileList.render(files, { disabled: running })
++      fileCount.hidden = files.length === 0
++      fileCount.textContent = `${pluralise(files.length, 'file')} · ${formatBytes(files.reduce((t, f) => t + f.size, 0))}`
++      clearButton.hidden = files.length < 2
++      largeNote.hidden = !files.some(isLargeFile)
++      progressRow.hidden = !running
++    }
++
++    function setFiles(next, reason) {
++      files = next
++      clearResults()
++      job.reset()
++      updateRunState()
++      if (reason === 'removed') announce('File removed.')
++    }
++
++    async function addFiles(incoming) {
++      if (job.snapshot.state === 'running') return
++      const first = validateFiles(incoming, rules, files)
++      const second = await checkFileContents(first.accepted, accept)
++      const rejected = [...first.rejected, ...second.rejected]
++      const accepted = second.accepted
++      const next = multiple ? [...files, ...accepted] : accepted.length > 0 ? [accepted[0]] : files
++      showAlerts(rejected.map((r) => r.message), {
++        title: rejected.length === 1 ? 'One file was not added' : `${rejected.length} files were not added`,
++      })
++      if (accepted.length > 0) {
++        setFiles(next)
++        announce(`${pluralise(accepted.length, 'file')} added.`)
++      }
++    }
++    // Declared with function hoisting: dropzone was created with `addFiles` above.
++
++    async function onClearAll() {
++      const ok = await confirmDialog({
++        title: 'Remove all files?',
++        message: `This removes all ${files.length} files from the list. Your original files on your device are not affected.`,
++        confirmLabel: 'Remove all',
++      })
++      if (!ok) return
++      showAlerts([])
++      setFiles([])
++      announce('All files removed.')
++    }
++
++    function onCancel() {
++      if (!job.cancel()) return
++      // Say so right away; the task may take a moment to notice its signal.
++      announce('Processing cancelled.')
++      showAlerts(['Processing was cancelled. No files were produced.'], { kind: 'info' })
++    }
++
++    async function run() {
++      if (job.snapshot.state === 'running') return
++      const reason = problem()
++      if (reason) {
++        panel.validate()
++        hintText.hidden = false
++        hintText.textContent = reason
++        return
++      }
++      clearResults()
++      showAlerts([])
++      const snapshot = panel.getValues()
++      const input = files.slice()
++      announce('Processing started.')
++      const outcome = await job.run(({ signal, onProgress }) => process(input, snapshot, { signal, onProgress }))
++      updateRunState()
++
++      if (outcome.status === 'cancelled') {
++        // The cancel handler has already told the user.
++      } else if (outcome.status === 'failed') {
++        announce('Processing failed.')
++        showAlerts([outcome.message], { title: 'Processing failed' })
++      } else if (outcome.status === 'succeeded') {
++        const { outputs, failures } = normaliseResult(outcome.value)
++        if (outputs.length === 0) {
++          announce('Processing failed.')
++          showAlerts(failures.length ? failures.map((f) => `“${f.file.name}”: ${f.message}`) : [describeError()], { title: 'Nothing could be produced' })
++        } else {
++          results = { outputs, failures, sources: input }
++          stale = false
++          ctx.recordUse?.()
++          renderResults()
++          announce(`Done. ${pluralise(outputs.length, 'file')} ready to download.`)
++          results$.querySelector('h2')?.focus()
++        }
++      }
++    }
++
++    function renderResults() {
++      resultUrls.revokeAll()
++      results$.replaceChildren()
++      if (!results) { results$.hidden = true; return }
++      const { outputs, failures } = results
++      results$.hidden = false
++
++      const total = outputs.reduce((sum, o) => sum + o.blob.size, 0)
++      const single = outputs.length === 1 ? outputs[0] : null
++      const change = single?.source ? describeSizeChange(single.source.size, single.blob.size) : ''
++      const summary = `${pluralise(outputs.length, 'file')} ready · ${formatBytes(total)}${change ? ` · ${change}` : ''}`
++
++      const parts = [
++        h('div', { class: 'panel-head' },
++          h('h2', { class: 'panel-title', id: 'results-heading', tabindex: '-1' }, outputs.length === 1 ? 'Your result' : 'Your results'),
++          h('p', { class: 'results-summary' }, icon('CircleCheck', 18), summary)),
++      ]
++      if (stale) {
++        parts.push(h('p', { class: 'callout callout-info stale-note', role: 'status' }, icon('Info', 20),
++          'The settings have changed since this result was made. Run again to apply them.'))
++      }
++      if (failures.length > 0) {
++        parts.push(h('div', { class: 'callout callout-error' }, icon('CircleAlert', 20),
++          h('div', {}, h('p', { class: 'callout-title' }, `${pluralise(failures.length, 'file')} could not be processed`),
++            h('ul', {}, failures.map((f) => h('li', {}, `“${f.file.name}”: ${f.message}`))))))
++      }
++      if (compare && single?.source && single.blob.type.startsWith('image/') && single.source.type.startsWith('image/')) {
++        parts.push(createComparison({
++          urls: resultUrls,
++          before: { blob: single.source, label: `${single.source.name} (${formatBytes(single.source.size)})`, alt: `Original ${single.source.name}` },
++          after: { blob: single.blob, label: `${single.name} (${formatBytes(single.blob.size)})`, alt: `Result ${single.name}` },
++        }))
++      }
++      parts.push(h('ul', { class: 'output-list', 'aria-label': 'Results' }, outputs.map((output) =>
++        h('li', { class: 'output-item', dataset: { outputName: output.name } },
++          h('div', { class: 'output-preview' }, createOutputPreview(output, resultUrls)),
++          h('div', { class: 'output-meta' },
++            h('span', { class: 'output-name', title: output.name }, output.name),
++            h('span', { class: 'output-size' }, formatBytes(output.blob.size))),
++          h('button', { type: 'button', class: 'button button-secondary', onClick: () => downloadBlob(output.blob, output.name) },
++            icon('Download', 18), 'Download', h('span', { class: 'sr-only' }, ` ${output.name}`))))))
++      if (outputs.length > 1) {
++        parts.push(h('div', { class: 'results-actions' },
++          h('button', { type: 'button', class: 'button button-primary', 'aria-disabled': String(zipping), onClick: onZip },
++            icon('Download', 18), zipping ? 'Preparing ZIP…' : `Download all as ZIP (${outputs.length})`)))
++      }
++      results$.append(...parts)
++    }
++
++    async function onZip() {
++      if (zipping || !results) return
++      zipping = true
++      renderResults()
++      try {
++        await downloadAsZip(results.outputs, sanitizeFilename(zipName, 'nexaris-files.zip'))
++      } catch (error) {
++        showToast(describeError(error))
++      } finally {
++        zipping = false
++        if (results) renderResults()
++      }
++    }
++
++    // State changes (running, cancelled...) update the whole UI at once; progress ticks only update the bar.
++    let lastState = job.snapshot.state
++    job.subscribe((state) => {
++      if (state.state !== lastState) {
++        lastState = state.state
++        updateRunState()
++      }
++      if (state.state !== 'running') return
++      if (state.progress === null) {
++        progressBar.removeAttribute('value')
++        progressText.textContent = 'Working…'
++      } else {
++        progressBar.value = state.progress
++        progressText.textContent = `${Math.round(state.progress * 100)}%`
++      }
++    })
++
++    updateRunState()
++    return element
++  }
++}
++
++export { describeAccept }
+diff --git a/src/components/tool/preview.js b/src/components/tool/preview.js
+new file mode 100644
+index 0000000..59d8b25
+--- /dev/null
++++ b/src/components/tool/preview.js
+@@ -0,0 +1,86 @@
++import { h } from '../../utils/dom.js'
++import { formatBytes } from '../../utils/format.js'
++import { icon } from '../icons.js'
++
++const TEXT_PREVIEW_CHARS = 2000
++
++/**
++ * A preview for one output ({ name, blob }), chosen by its MIME type:
++ *   image/*          the image            audio/*   an audio player
++ *   text/*, JSON     the first characters application/pdf  a document card with an "Open" link
++ *   anything else    a generic file card
++ * The PDF is shown as a card, not rendered inline, because inline PDF rendering is not available in
++ * every browser. `urls` is a store from createObjectUrlStore(); the caller releases it.
++ */
++export function createOutputPreview(output, urls) {
++  const { name, blob } = output
++  const type = blob.type || ''
++
++  if (type.startsWith('image/')) {
++    return h('img', { class: 'preview-image', src: urls.create(blob), alt: `Preview of ${name}`, decoding: 'async' })
++  }
++  if (type.startsWith('audio/')) {
++    return h('audio', { class: 'preview-audio', controls: true, preload: 'metadata', src: urls.create(blob), 'aria-label': `Audio preview of ${name}` })
++  }
++  if (type.startsWith('text/') || type === 'application/json') {
++    const pre = h('pre', { class: 'preview-text', tabindex: '0', 'aria-label': `Text preview of ${name}` }, 'Loading preview…')
++    blob.slice(0, TEXT_PREVIEW_CHARS * 4).text().then((text) => {
++      const clipped = text.length > TEXT_PREVIEW_CHARS || blob.size > TEXT_PREVIEW_CHARS * 4
++      pre.textContent = text.slice(0, TEXT_PREVIEW_CHARS) + (clipped ? '\n…' : '')
++    })
++    return pre
++  }
++  if (type === 'application/pdf') {
++    return h(
++      'div',
++      { class: 'preview-card' },
++      icon('FileText', 36),
++      h('span', {}, 'PDF document', h('br'), formatBytes(blob.size)),
++      h('a', { class: 'preview-open', href: urls.create(blob), target: '_blank', rel: 'noopener' }, 'Open in a new tab', h('span', { class: 'sr-only' }, ` (${name})`)),
++    )
++  }
++  return h('div', { class: 'preview-card' }, icon('File', 36), h('span', {}, type || 'File', h('br'), formatBytes(blob.size)))
++}
++
++/**
++ * Before/after comparison for two images. A native range input drives the divider, so it works with
++ * mouse, touch and keyboard (arrow keys, Home, End) and is announced by screen readers.
++ */
++export function createComparison({ before, after, urls }) {
++  const beforeImg = h('img', { class: 'compare-img', src: urls.create(before.blob), alt: before.alt ?? 'Before' })
++  const afterImg = h('img', { class: 'compare-img compare-after', src: urls.create(after.blob), alt: after.alt ?? 'After' })
++  const stage = h('div', { class: 'compare-stage' }, beforeImg, afterImg)
++  const slider = h('input', {
++    type: 'range', class: 'compare-slider', min: '0', max: '100', step: '1', value: '50',
++    'aria-label': 'Comparison divider: drag left to see more of the after image, right to see more of the before image',
++  })
++  const handle = h('div', { class: 'compare-handle', 'aria-hidden': 'true' })
++  stage.append(handle)
++
++  const update = () => {
++    const position = Number(slider.value)
++    stage.style.setProperty('--compare-position', `${position}%`)
++    slider.setAttribute('aria-valuetext', `${position}% before, ${100 - position}% after`)
++  }
++  slider.addEventListener('input', update)
++  update()
++
++  beforeImg.addEventListener('load', () => {
++    if (beforeImg.naturalWidth && beforeImg.naturalHeight) {
++      stage.style.aspectRatio = `${beforeImg.naturalWidth} / ${beforeImg.naturalHeight}`
++    }
++  })
++
++  return h(
++    'figure',
++    { class: 'compare' },
++    stage,
++    slider,
++    h(
++      'figcaption',
++      { class: 'compare-captions' },
++      h('span', {}, `Before: ${before.label}`),
++      h('span', {}, `After: ${after.label}`),
++    ),
++  )
++}
+diff --git a/src/components/tool/settings-panel.js b/src/components/tool/settings-panel.js
+new file mode 100644
+index 0000000..7bb264f
+--- /dev/null
++++ b/src/components/tool/settings-panel.js
+@@ -0,0 +1,163 @@
++import { h } from '../../utils/dom.js'
++
++/**
++ * Settings fields for a tool. A field is one of:
++ *   { id, type: 'select',   label, options: [{ value, label }], default }
++ *   { id, type: 'radio',    label, options: [{ value, label }], default }
++ *   { id, type: 'range',    label, min, max, step, default, format?(value) }
++ *   { id, type: 'number',   label, min?, max?, step?, default?, required?, unit? }
++ *   { id, type: 'text',     label, default?, required?, placeholder?, maxLength? }
++ *   { id, type: 'checkbox', label, default }
++ * Every field may also have: help (text under the field), showWhen(values) (hide it otherwise, and
++ * skip its validation), validate(value, values) (return an error message or ''/null).
++ *
++ * Returns { element, getValues(), isValid(), validate(), setDisabled(bool) }.
++ *   getValues():  { [id]: value }  (numbers are numbers, empty numbers are null)
++ *   isValid():    checks visible fields without showing messages
++ *   validate():   checks visible fields and shows messages; returns the list of errors
++ */
++export function createSettingsPanel(fields, { onChange = () => {}, title = 'Settings' } = {}) {
++  const rows = new Map()
++  const touched = new Set()
++  let uid = 0
++
++  const readValue = (field, control) => {
++    if (field.type === 'checkbox') return control.checked
++    if (field.type === 'range') return Number(control.value)
++    if (field.type === 'number') return control.value.trim() === '' ? null : Number(control.value)
++    if (field.type === 'radio') return control.querySelector('input:checked')?.value ?? field.default
++    return control.value
++  }
++
++  const values = () => Object.fromEntries(fields.map((f) => [f.id, readValue(f, rows.get(f.id).control)]))
++
++  function errorFor(field, all) {
++    const value = all[field.id]
++    if (field.type === 'number') {
++      if (value === null) return field.required ? `Enter a value for ${field.label.toLowerCase()}.` : ''
++      if (!Number.isFinite(value)) return 'Enter a number.'
++      if (field.min !== undefined && value < field.min) return `Must be at least ${field.min}.`
++      if (field.max !== undefined && value > field.max) return `Must be at most ${field.max}.`
++      if (field.integer && !Number.isInteger(value)) return 'Enter a whole number.'
++    }
++    if (field.type === 'text' && field.required && value.trim() === '') {
++      return `Enter a value for ${field.label.toLowerCase()}.`
++    }
++    return field.validate?.(value, all) || ''
++  }
++
++  const isVisible = (field, all) => !field.showWhen || Boolean(field.showWhen(all))
++
++  function refresh({ showAll = false } = {}) {
++    const all = values()
++    const errors = []
++    for (const field of fields) {
++      const row = rows.get(field.id)
++      const visible = isVisible(field, all)
++      row.wrapper.hidden = !visible
++      const message = visible ? errorFor(field, all) : ''
++      if (message) errors.push({ id: field.id, message })
++      const show = message && (showAll || touched.has(field.id))
++      row.error.textContent = show ? message : ''
++      row.error.hidden = !show
++      const target = row.control.matches?.('input, select') ? row.control : row.control.querySelector('input')
++      if (show) target.setAttribute('aria-invalid', 'true')
++      else target.removeAttribute('aria-invalid')
++      if (field.type === 'range') row.output.textContent = (field.format ?? String)(all[field.id])
++    }
++    return errors
++  }
++
++  function build(field) {
++    uid++
++    const id = `setting-${field.id}-${uid}`
++    const errorId = `${id}-error`
++    const helpId = `${id}-help`
++    const describedBy = [field.help ? helpId : '', errorId].filter(Boolean).join(' ')
++    let control
++    let output = null
++    let labelNode
++
++    const onInput = () => {
++      touched.add(field.id)
++      refresh()
++      onChange(values())
++    }
++
++    if (field.type === 'select') {
++      control = h('select', { id, class: 'field-input', 'aria-describedby': describedBy, onChange: onInput },
++        field.options.map((o) => h('option', { value: o.value }, o.label)))
++      control.value = String(field.default ?? field.options[0].value)
++      labelNode = h('label', { for: id, class: 'field-label' }, field.label)
++    } else if (field.type === 'radio') {
++      control = h('div', { class: 'field-radios', role: 'radiogroup', 'aria-labelledby': `${id}-legend`, 'aria-describedby': describedBy },
++        field.options.map((o) => {
++          const input = h('input', {
++            type: 'radio', name: id, value: o.value, checked: String(o.value) === String(field.default ?? field.options[0].value),
++            onChange: onInput,
++          })
++          return h('label', { class: 'field-radio' }, input, h('span', {}, o.label))
++        }))
++      labelNode = h('span', { id: `${id}-legend`, class: 'field-label' }, field.label)
++    } else if (field.type === 'range') {
++      control = h('input', {
++        id, type: 'range', class: 'field-range', min: field.min, max: field.max, step: field.step ?? 1,
++        value: field.default, 'aria-describedby': describedBy, onInput,
++      })
++      output = h('output', { for: id, class: 'field-output' })
++      labelNode = h('label', { for: id, class: 'field-label' }, field.label)
++    } else if (field.type === 'checkbox') {
++      control = h('input', { id, type: 'checkbox', checked: Boolean(field.default), 'aria-describedby': describedBy, onChange: onInput })
++      labelNode = h('label', { for: id, class: 'field-check-label' }, field.label)
++    } else {
++      control = h('input', {
++        id, class: 'field-input', type: field.type === 'number' ? 'number' : 'text',
++        inputmode: field.type === 'number' ? 'decimal' : null,
++        min: field.min, max: field.max, step: field.step ?? (field.type === 'number' ? 'any' : null),
++        value: field.default ?? '', placeholder: field.placeholder, maxlength: field.maxLength,
++        'aria-describedby': describedBy, onInput,
++      })
++      if (field.type === 'number') control.addEventListener('blur', () => { touched.add(field.id); refresh() })
++      labelNode = h('label', { for: id, class: 'field-label' }, field.label)
++    }
++
++    const error = h('p', { id: errorId, class: 'field-error', hidden: true })
++    const help = field.help ? h('p', { id: helpId, class: 'field-help' }, field.help) : null
++    const wrapper =
++      field.type === 'checkbox'
++        ? h('div', { class: 'field field-check', dataset: { field: field.id } }, control, labelNode, help, error)
++        : h(
++            'div',
++            { class: 'field', dataset: { field: field.id } },
++            h('div', { class: 'field-head' }, labelNode, output),
++            control,
++            field.unit ? h('span', { class: 'field-unit' }, field.unit) : null,
++            help,
++            error,
++          )
++    rows.set(field.id, { wrapper, control, error, output })
++    return wrapper
++  }
++
++  const fieldset = h(
++    'fieldset',
++    { class: 'settings-fields' },
++    h('legend', { class: 'sr-only' }, title),
++    fields.map(build),
++  )
++  const element = h(
++    'div',
++    { class: 'settings-panel' },
++    h('h2', { class: 'panel-title' }, title),
++    fields.length > 0 ? fieldset : h('p', { class: 'panel-empty' }, 'This tool has no settings.'),
++  )
++  refresh()
++
++  return {
++    element,
++    getValues: values,
++    isValid: () => refresh().length === 0,
++    validate: () => refresh({ showAll: true }),
++    setDisabled: (value) => { fieldset.disabled = value },
++  }
++}
+diff --git a/src/main.js b/src/main.js
+index 0809140..872657e 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -5,12 +5,14 @@ import { createFooter } from './components/footer.js'
+ import { renderHomePage } from './pages/home.js'
+ import { renderCategoryPage } from './pages/category.js'
+ import { renderFavouritesPage } from './pages/favourites.js'
++import { renderToolPage } from './pages/tool.js'
+ import { renderNotFoundPage } from './pages/not-found.js'
+ import { h } from './utils/dom.js'
+ 
+-// One renderer per page kind. Tool pages are added in Phase 2, so until then
+-// the URL of a tool that is not built resolves to the not-found page.
++// One renderer per page kind. Tool pages exist only for tools marked 'available';
++// the URL of any other tool resolves to the not-found page.
+ const renderers = {
++  tool: renderToolPage,
+   home: renderHomePage,
+   category: renderCategoryPage,
+   favourites: renderFavouritesPage,
+diff --git a/src/pages/tool.js b/src/pages/tool.js
+new file mode 100644
+index 0000000..b22552a
+--- /dev/null
++++ b/src/pages/tool.js
+@@ -0,0 +1,17 @@
++import { createToolPage } from '../components/tool-page.js'
++import { getTool } from '../tools/registry.js'
++import { toolModules } from '../tools/modules.js'
++import { findToolLoader } from '../tools/loader.js'
++import { recordRecent } from '../utils/storage.js'
++
++export function renderToolPage(page) {
++  const tool = getTool(page.toolId)
++  const loader = findToolLoader(tool, toolModules)
++
++  return createToolPage(tool, async () => {
++    if (!loader) throw new Error(`No module for tool ${tool.id}`)
++    const module = await loader()
++    // `recordUse` is called by a tool after a successful run, so "recent tools" only lists tools that worked.
++    return module.default({ tool, recordUse: () => recordRecent(tool.id) })
++  })
++}
+diff --git a/src/site.js b/src/site.js
+index 51081a9..e36e83e 100644
+--- a/src/site.js
++++ b/src/site.js
+@@ -67,6 +67,10 @@ export function getPages() {
+       title: `${tool.name} – ${SITE_NAME}`,
+       description: tool.description,
+       indexable: true,
++      // Used by the tool page shell and the static fallback.
++      toolId: tool.id,
++      navId: tool.category,
++      help: tool.help ?? null,
+     })),
+     NOT_FOUND_PAGE,
+   ]
+diff --git a/src/style.css b/src/style.css
+index 3b98222..00b7669 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -2,3 +2,4 @@
+ @import './styles/base.css';
+ @import './styles/layout.css';
+ @import './styles/components.css';
++@import './styles/tool.css';
+diff --git a/src/styles/layout.css b/src/styles/layout.css
+index 6ea3952..a06e139 100644
+--- a/src/styles/layout.css
++++ b/src/styles/layout.css
+@@ -79,7 +79,7 @@
+   color: var(--text);
+ }
+ 
+-.site-nav a[aria-current='page'] {
++.site-nav a[aria-current] {
+   color: var(--accent);
+   background: var(--accent-soft);
+ }
+diff --git a/src/styles/tokens.css b/src/styles/tokens.css
+index 3d00d31..f18ab6d 100644
+--- a/src/styles/tokens.css
++++ b/src/styles/tokens.css
+@@ -17,6 +17,14 @@
+   --accent-soft: #ecfeff;
+   --on-accent: #ffffff;
+ 
++  /* Status colours. Text on --surface/--bg meets WCAG AA in both themes. */
++  --danger: #b42318;
++  --danger-soft: #fef3f2;
++  --success: #067647;
++  --success-soft: #ecfdf3;
++  --warning: #8a4b08;
++  --warning-soft: #fffaeb;
++
+   --radius: 8px;
+   --radius-sm: 6px;
+ 
+@@ -45,6 +53,13 @@
+     --accent-hover: #67e8f9;
+     --accent-soft: rgba(34, 211, 238, 0.1);
+     --on-accent: #042f3a;
++
++    --danger: #ff8a80;
++    --danger-soft: rgba(255, 138, 128, 0.1);
++    --success: #4ade80;
++    --success-soft: rgba(74, 222, 128, 0.1);
++    --warning: #fbbf24;
++    --warning-soft: rgba(251, 191, 36, 0.1);
+   }
+ }
+ 
+diff --git a/src/styles/tool.css b/src/styles/tool.css
+new file mode 100644
+index 0000000..2d9e565
+--- /dev/null
++++ b/src/styles/tool.css
+@@ -0,0 +1,714 @@
++/* Tool pages and the shared file workflow. Uses only tokens from tokens.css. */
++
++/* ── Page shell ───────────────────────────────────────── */
++
++.breadcrumb ol {
++  display: flex;
++  margin: 0;
++  padding: 0;
++  list-style: none;
++  flex-wrap: wrap;
++  gap: var(--space-1) var(--space-2);
++  font-size: 0.9375rem;
++  color: var(--text-muted);
++}
++
++.breadcrumb li + li::before {
++  content: '/';
++  margin-right: var(--space-2);
++}
++
++.tool-header {
++  position: relative;
++  display: flex;
++  align-items: flex-start;
++  justify-content: space-between;
++  gap: var(--space-3);
++  margin-top: var(--space-4);
++}
++
++.tool-title {
++  display: flex;
++  gap: var(--space-4);
++  align-items: flex-start;
++  min-width: 0;
++}
++
++.tool-title-icon {
++  display: grid;
++  place-items: center;
++  flex: none;
++  width: 3rem;
++  height: 3rem;
++  border-radius: var(--radius);
++  background: var(--accent-soft);
++  color: var(--accent);
++}
++
++.tool-title h1 {
++  font-size: clamp(1.625rem, 1.2rem + 1.8vw, 2.25rem);
++}
++
++.tool-description {
++  margin-top: var(--space-2);
++  max-width: 44rem;
++  color: var(--text-muted);
++  font-size: 1.0625rem;
++}
++
++.tool-header .fav-button {
++  position: static;
++  flex: none;
++  border: 1px solid var(--border);
++}
++
++.tool-privacy {
++  display: flex;
++  gap: var(--space-2);
++  align-items: flex-start;
++  margin-top: var(--space-4);
++  color: var(--text-muted);
++  font-size: 0.9375rem;
++}
++
++.tool-privacy svg {
++  margin-top: 0.2rem;
++  color: var(--accent);
++}
++
++.tool-workspace {
++  margin-top: var(--space-5);
++}
++
++.tool-loading {
++  padding: var(--space-6);
++  color: var(--text-muted);
++}
++
++.tool-help {
++  margin-top: var(--space-8);
++  max-width: 44rem;
++}
++
++.help-steps {
++  margin: var(--space-3) 0 0;
++  padding-left: var(--space-5);
++}
++
++.help-steps li + li {
++  margin-top: var(--space-2);
++}
++
++.help-notes {
++  margin-top: var(--space-4);
++  padding-left: var(--space-5);
++  list-style: disc;
++  color: var(--text-muted);
++}
++
++.help-faq {
++  margin-top: var(--space-6);
++}
++
++.help-faq details {
++  margin-top: var(--space-3);
++  padding: var(--space-3) var(--space-4);
++  border: 1px solid var(--border);
++  border-radius: var(--radius-sm);
++}
++
++.help-faq summary {
++  cursor: pointer;
++  font-weight: 600;
++}
++
++.help-faq details p {
++  margin-top: var(--space-2);
++  color: var(--text-muted);
++}
++
++/* ── Workflow layout ──────────────────────────────────── */
++
++.workflow-grid {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: var(--space-4);
++}
++
++@media (min-width: 56rem) {
++  .workflow-grid {
++    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
++    align-items: start;
++  }
++}
++
++.tool-card-panel,
++.results {
++  min-width: 0;
++  padding: var(--space-4);
++  border: 1px solid var(--border);
++  border-radius: var(--radius);
++  background: var(--bg);
++}
++
++@media (min-width: 48rem) {
++  .tool-card-panel,
++  .results {
++    padding: var(--space-5);
++  }
++}
++
++.panel-head {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: var(--space-2) var(--space-4);
++  margin-bottom: var(--space-4);
++}
++
++.panel-title {
++  font-size: 1.125rem;
++}
++
++.panel-title:focus {
++  outline: none;
++}
++
++.panel-empty,
++.file-count {
++  color: var(--text-muted);
++  font-size: 0.9375rem;
++}
++
++.file-count {
++  margin-right: auto;
++}
++
++.button-small {
++  padding: 0.375rem var(--space-3);
++  font-size: 0.875rem;
++}
++
++.button-large {
++  padding: 0.75rem var(--space-5);
++  font-size: 1.0625rem;
++}
++
++.button[aria-disabled='true'],
++.button:disabled {
++  opacity: 0.55;
++  cursor: not-allowed;
++}
++
++.button[aria-disabled='true']:hover {
++  background: var(--accent);
++}
++
++.button-secondary[aria-disabled='true']:hover {
++  background: var(--bg);
++}
++
++/* ── Drop zone ────────────────────────────────────────── */
++
++.dropzone {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: var(--space-2);
++  padding: var(--space-6) var(--space-4);
++  border: 2px dashed var(--border);
++  border-radius: var(--radius);
++  background: var(--surface);
++  text-align: center;
++  transition: border-color 120ms, background-color 120ms;
++}
++
++.dropzone.is-dragover {
++  border-color: var(--accent);
++  background: var(--accent-soft);
++}
++
++.dropzone.is-disabled {
++  border-style: solid;
++  cursor: not-allowed;
++}
++
++.dropzone-icon {
++  color: var(--accent);
++}
++
++.dropzone-title {
++  font-weight: 600;
++}
++
++.dropzone-or,
++.dropzone-hint {
++  color: var(--text-muted);
++  font-size: 0.9375rem;
++}
++
++/* ── File list ────────────────────────────────────────── */
++
++.file-list-wrap {
++  margin-top: var(--space-4);
++}
++
++.file-list {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: var(--space-2);
++}
++
++.file-item {
++  display: flex;
++  align-items: center;
++  gap: var(--space-3);
++  padding: var(--space-2) var(--space-3);
++  border: 1px solid var(--border);
++  border-radius: var(--radius-sm);
++}
++
++.file-thumb,
++.file-icon {
++  flex: none;
++  width: 2.5rem;
++  height: 2.5rem;
++  border-radius: 4px;
++}
++
++.file-thumb {
++  object-fit: cover;
++  background: var(--surface);
++}
++
++.file-icon {
++  display: grid;
++  place-items: center;
++  background: var(--surface);
++  color: var(--text-muted);
++}
++
++.file-meta {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++  flex: 1;
++}
++
++.file-name,
++.output-name {
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++  font-weight: 550;
++}
++
++.file-size,
++.output-size {
++  color: var(--text-muted);
++  font-size: 0.875rem;
++}
++
++.file-actions {
++  display: flex;
++  flex: none;
++}
++
++.icon-button {
++  display: grid;
++  place-items: center;
++  width: 2.25rem;
++  height: 2.25rem;
++  padding: 0;
++  border: 0;
++  border-radius: var(--radius-sm);
++  background: transparent;
++  color: var(--text-muted);
++  cursor: pointer;
++}
++
++.icon-button:hover:not(:disabled) {
++  background: var(--surface);
++  color: var(--text);
++}
++
++.icon-button:disabled {
++  opacity: 0.4;
++  cursor: not-allowed;
++}
++
++/* ── Callouts and notes ───────────────────────────────── */
++
++.tool-alerts:not(:empty) {
++  margin-bottom: var(--space-4);
++}
++
++.callout {
++  display: flex;
++  gap: var(--space-3);
++  align-items: flex-start;
++  padding: var(--space-3) var(--space-4);
++  border: 1px solid var(--border);
++  border-radius: var(--radius-sm);
++  background: var(--surface);
++}
++
++.callout svg {
++  margin-top: 0.15rem;
++}
++
++.callout-title {
++  font-weight: 650;
++}
++
++.callout ul {
++  margin-top: var(--space-1);
++  padding-left: var(--space-4);
++  list-style: disc;
++}
++
++.callout-error {
++  border-color: var(--danger);
++  background: var(--danger-soft);
++  color: var(--text);
++}
++
++.callout-error svg {
++  color: var(--danger);
++}
++
++.callout-info svg {
++  color: var(--accent);
++}
++
++.tool-note {
++  display: flex;
++  gap: var(--space-2);
++  align-items: flex-start;
++  margin-top: var(--space-3);
++  color: var(--warning);
++  font-size: 0.9375rem;
++}
++
++.tool-note svg {
++  margin-top: 0.25rem;
++}
++
++.stale-note {
++  margin-bottom: var(--space-4);
++}
++
++/* ── Settings fields ──────────────────────────────────── */
++
++.settings-fields {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: var(--space-4);
++  min-width: 0;
++  margin: 0;
++  padding: 0;
++  border: 0;
++}
++
++.field-head {
++  display: flex;
++  justify-content: space-between;
++  gap: var(--space-3);
++  margin-bottom: var(--space-1);
++}
++
++.field-label {
++  font-weight: 600;
++  font-size: 0.9375rem;
++}
++
++.field-output {
++  color: var(--text-muted);
++  font-variant-numeric: tabular-nums;
++}
++
++.field-input {
++  width: 100%;
++  padding: 0.5rem var(--space-3);
++  border: 1px solid var(--border);
++  border-radius: var(--radius-sm);
++  background: var(--bg);
++  color: var(--text);
++  font: inherit;
++}
++
++.field-input[aria-invalid='true'] {
++  border-color: var(--danger);
++}
++
++.field-range {
++  width: 100%;
++  accent-color: var(--accent);
++}
++
++.field-radios {
++  display: flex;
++  flex-wrap: wrap;
++  gap: var(--space-2) var(--space-4);
++}
++
++.field-radio,
++.field-check {
++  display: flex;
++  align-items: center;
++  gap: var(--space-2);
++}
++
++.field-check-label {
++  font-weight: 550;
++}
++
++.field-check {
++  flex-wrap: wrap;
++}
++
++.field-check input,
++.field-radio input {
++  accent-color: var(--accent);
++}
++
++.field-help {
++  margin-top: var(--space-1);
++  color: var(--text-muted);
++  font-size: 0.875rem;
++}
++
++.field-error {
++  margin-top: var(--space-1);
++  color: var(--danger);
++  font-size: 0.875rem;
++  font-weight: 550;
++  flex-basis: 100%;
++}
++
++/* ── Run bar and progress ─────────────────────────────── */
++
++.run-bar {
++  margin-top: var(--space-4);
++}
++
++.run-actions {
++  display: flex;
++  flex-wrap: wrap;
++  gap: var(--space-3);
++}
++
++.run-hint {
++  margin-top: var(--space-2);
++  color: var(--text-muted);
++  font-size: 0.9375rem;
++}
++
++.progress-row {
++  display: flex;
++  align-items: center;
++  gap: var(--space-3);
++  margin-top: var(--space-3);
++}
++
++.tool-progress {
++  flex: 1;
++  height: 0.625rem;
++  accent-color: var(--accent);
++}
++
++.progress-text {
++  min-width: 3.5rem;
++  color: var(--text-muted);
++  font-variant-numeric: tabular-nums;
++}
++
++/* ── Results ──────────────────────────────────────────── */
++
++.results {
++  margin-top: var(--space-5);
++}
++
++.results-summary {
++  display: flex;
++  align-items: center;
++  gap: var(--space-2);
++  color: var(--text-muted);
++}
++
++.results-summary svg {
++  color: var(--success);
++}
++
++.output-list {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: var(--space-3);
++  margin-top: var(--space-4);
++}
++
++.output-item {
++  display: grid;
++  grid-template-columns: 5rem minmax(0, 1fr);
++  gap: var(--space-3);
++  align-items: center;
++  padding: var(--space-3);
++  border: 1px solid var(--border);
++  border-radius: var(--radius-sm);
++}
++
++.output-item > .button {
++  grid-column: 1 / -1;
++  justify-content: center;
++}
++
++@media (min-width: 40rem) {
++  .output-item {
++    grid-template-columns: 6rem minmax(0, 1fr) auto;
++  }
++
++  .output-item > .button {
++    grid-column: auto;
++  }
++}
++
++.output-meta {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++}
++
++.output-preview {
++  display: grid;
++  place-items: center;
++  min-height: 4rem;
++  overflow: hidden;
++  border-radius: 4px;
++  background: var(--surface);
++}
++
++.preview-image {
++  display: block;
++  max-width: 100%;
++  max-height: 6rem;
++  object-fit: contain;
++}
++
++.preview-audio {
++  width: 100%;
++  min-width: 0;
++}
++
++.preview-card {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: var(--space-1);
++  padding: var(--space-2);
++  color: var(--text-muted);
++  font-size: 0.8125rem;
++  text-align: center;
++}
++
++.preview-open {
++  font-size: 0.8125rem;
++}
++
++.preview-text {
++  width: 100%;
++  max-height: 6rem;
++  margin: 0;
++  padding: var(--space-2);
++  overflow: auto;
++  font-size: 0.75rem;
++  white-space: pre-wrap;
++  overflow-wrap: anywhere;
++}
++
++.results-actions {
++  margin-top: var(--space-4);
++}
++
++/* ── Before / after comparison ────────────────────────── */
++
++.compare {
++  margin: var(--space-4) 0 0;
++}
++
++.compare-stage {
++  --compare-position: 50%;
++  position: relative;
++  width: 100%;
++  max-height: 70vh;
++  margin-inline: auto;
++  overflow: hidden;
++  border: 1px solid var(--border);
++  border-radius: var(--radius-sm);
++  background: repeating-conic-gradient(var(--surface) 0 25%, var(--bg) 0 50%) 0 0 / 16px 16px;
++  aspect-ratio: 4 / 3;
++}
++
++.compare-img {
++  position: absolute;
++  inset: 0;
++  width: 100%;
++  height: 100%;
++  object-fit: contain;
++}
++
++.compare-after {
++  clip-path: inset(0 0 0 var(--compare-position));
++}
++
++.compare-handle {
++  position: absolute;
++  top: 0;
++  bottom: 0;
++  left: var(--compare-position);
++  width: 2px;
++  background: var(--accent);
++  pointer-events: none;
++}
++
++.compare-slider {
++  display: block;
++  width: 100%;
++  margin-top: var(--space-3);
++  accent-color: var(--accent);
++}
++
++.compare-captions {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: space-between;
++  gap: var(--space-2) var(--space-4);
++  color: var(--text-muted);
++  font-size: 0.875rem;
++}
++
++/* ── Confirm dialog ───────────────────────────────────── */
++
++.confirm-dialog {
++  max-width: min(92vw, 26rem);
++  padding: var(--space-5);
++  border: 1px solid var(--border);
++  border-radius: var(--radius);
++  background: var(--bg);
++  color: var(--text);
++}
++
++.confirm-dialog::backdrop {
++  background: rgba(0, 0, 0, 0.5);
++}
++
++.confirm-dialog p {
++  margin-top: var(--space-2);
++  color: var(--text-muted);
++}
++
++.confirm-dialog-actions {
++  display: flex;
++  justify-content: flex-end;
++  gap: var(--space-3);
++  margin-top: var(--space-5);
++}
+diff --git a/src/tools/loader.js b/src/tools/loader.js
+new file mode 100644
+index 0000000..7421875
+--- /dev/null
++++ b/src/tools/loader.js
+@@ -0,0 +1,9 @@
++// Finds the module that implements a tool. By convention a tool lives at
++//   src/tools/<category>/<id>.js
++// The module map comes from Vite's import.meta.glob (see src/pages/tool.js); passing it in keeps
++// this lookup pure and testable.
++
++export const toolModulePath = (tool) => `./${tool.category}/${tool.id}.js`
++
++/** Returns the lazy loader for a tool's module, or null if the module does not exist. */
++export const findToolLoader = (tool, modules) => modules[toolModulePath(tool)] ?? null
+diff --git a/src/tools/modules.js b/src/tools/modules.js
+new file mode 100644
+index 0000000..1f5a8b2
+--- /dev/null
++++ b/src/tools/modules.js
+@@ -0,0 +1,3 @@
++// Lazy loaders for every tool module, keyed like './edit/image-compressor.js'.
++// Vite turns each file into its own chunk, so a tool's code is downloaded only on its page.
++export const toolModules = import.meta.glob('./*/*.js')
+diff --git a/src/tools/registry.js b/src/tools/registry.js
+index 239cf1b..75862e2 100644
+--- a/src/tools/registry.js
++++ b/src/tools/registry.js
+@@ -10,6 +10,12 @@
+ //   'coming-soon'  - listed, but not built yet; shown as such and never linked
+ //
+ // Flip a tool to 'available' only in the same change that adds its implementation.
++// An available tool must also provide:
++//   help:    { steps: ['Add your files.', ...], faq?: [{ q, a }], notes?: ['...'] }
++//            shown under the tool and in the static HTML. At least one step is required.
++//   privacy: optional replacement for the default "processed in your browser" note. Set it if a
++//            tool ever sends data anywhere, and say exactly what is sent and why.
++// The tool itself lives in src/tools/<category>/<id>.js (see docs/tool-foundation.md).
+ 
+ export const CATEGORIES = [
+   {
+diff --git a/src/utils/download.js b/src/utils/download.js
+new file mode 100644
+index 0000000..d46b939
+--- /dev/null
++++ b/src/utils/download.js
+@@ -0,0 +1,23 @@
++import { createZip } from './zip.js'
++import { sanitizeFilename, uniqueNames } from './filenames.js'
++
++/** Saves a Blob as a file with the given name. */
++export function downloadBlob(blob, filename) {
++  const url = URL.createObjectURL(blob)
++  const link = document.createElement('a')
++  link.href = url
++  link.download = sanitizeFilename(filename)
++  link.hidden = true
++  document.body.append(link)
++  link.click()
++  link.remove()
++  // Revoke later: some browsers start the download asynchronously.
++  setTimeout(() => URL.revokeObjectURL(url), 10_000)
++}
++
++/** Bundles several outputs ({ name, blob }) into one ZIP and saves it. */
++export async function downloadAsZip(outputs, zipName = 'nexaris-files.zip') {
++  const names = uniqueNames(outputs.map((output) => sanitizeFilename(output.name)))
++  const zip = await createZip(outputs.map((output, index) => ({ name: names[index], blob: output.blob })))
++  downloadBlob(zip, zipName)
++}
+diff --git a/src/utils/errors.js b/src/utils/errors.js
+new file mode 100644
+index 0000000..832c486
+--- /dev/null
++++ b/src/utils/errors.js
+@@ -0,0 +1,26 @@
++// Errors for tools.
++//
++// Throw a ToolError when you know what went wrong and the message is safe and useful to show
++// ("This PDF is password protected."). Anything else is treated as unexpected and shown with a
++// generic message, so internal details never reach the page.
++
++export class ToolError extends Error {
++  constructor(message) {
++    super(message)
++    this.name = 'ToolError'
++  }
++}
++
++export const GENERIC_ERROR_MESSAGE =
++  'Something went wrong while processing. The file may be damaged or in a format this tool cannot read.'
++
++export const isAbortError = (error) => error?.name === 'AbortError'
++
++/** The message to show the user for a failure. */
++export const describeError = (error) =>
++  error instanceof ToolError ? error.message : GENERIC_ERROR_MESSAGE
++
++/** Throws an AbortError if the signal has been aborted. Tools call this between steps. */
++export function throwIfAborted(signal) {
++  if (signal?.aborted) throw new DOMException('The operation was cancelled.', 'AbortError')
++}
+diff --git a/src/utils/filenames.js b/src/utils/filenames.js
+new file mode 100644
+index 0000000..3b216be
+--- /dev/null
++++ b/src/utils/filenames.js
+@@ -0,0 +1,55 @@
++// Safe, sensible filenames for downloads. Pure functions (no browser APIs).
++
++const MAX_BASE_LENGTH = 120
++const RESERVED_WINDOWS_NAMES = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i
++const UNSAFE_CHARACTERS = /[\\/:*?"<>|\u0000-\u001f\u007f]/g
++
++/** "photo.final.png" -> { base: "photo.final", extension: "png" }. No dot, or a leading dot only, means no extension. */
++export function splitName(name) {
++  const lastSegment = String(name).split(/[\\/]/).pop()
++  const dot = lastSegment.lastIndexOf('.')
++  if (dot <= 0 || dot === lastSegment.length - 1) return { base: lastSegment, extension: '' }
++  return { base: lastSegment.slice(0, dot), extension: lastSegment.slice(dot + 1) }
++}
++
++/**
++ * Makes a name safe to save on Windows, macOS and Linux: no path parts, no reserved characters,
++ * no leading or trailing dots and spaces, no reserved device names, bounded length.
++ */
++export function sanitizeFilename(name, fallback = 'file') {
++  const { base, extension } = splitName(name)
++  let cleanBase = base
++    .replace(UNSAFE_CHARACTERS, '_')
++    .replace(/\s+/g, ' ')
++    .replace(/^[.\s]+|[.\s]+$/g, '')
++    .slice(0, MAX_BASE_LENGTH)
++    .trim()
++  if (!cleanBase) cleanBase = fallback
++  if (RESERVED_WINDOWS_NAMES.test(cleanBase)) cleanBase = `_${cleanBase}`
++  const cleanExtension = extension.replace(UNSAFE_CHARACTERS, '').replace(/\s+/g, '').slice(0, 16)
++  return cleanExtension ? `${cleanBase}.${cleanExtension}` : cleanBase
++}
++
++/**
++ * Builds an output name from the original: outputName("holiday.png", { extension: "webp" }) -> "holiday.webp",
++ * outputName("holiday.png", { extension: "jpg", suffix: "-small" }) -> "holiday-small.jpg".
++ * Without `extension` the original extension is kept.
++ */
++export function outputName(originalName, { extension, suffix = '' } = {}) {
++  const { base, extension: originalExtension } = splitName(originalName)
++  const finalExtension = (extension ?? originalExtension).replace(/^\./, '')
++  return sanitizeFilename(finalExtension ? `${base}${suffix}.${finalExtension}` : `${base}${suffix}`)
++}
++
++/** Makes names unique, ignoring case: ["a.png", "a.png", "A.png"] -> ["a.png", "a (2).png", "A (3).png"]. */
++export function uniqueNames(names) {
++  const seen = new Map()
++  return names.map((name) => {
++    const key = name.toLowerCase()
++    const count = (seen.get(key) ?? 0) + 1
++    seen.set(key, count)
++    if (count === 1) return name
++    const { base, extension } = splitName(name)
++    return extension ? `${base} (${count}).${extension}` : `${base} (${count})`
++  })
++}
+diff --git a/src/utils/files.js b/src/utils/files.js
+new file mode 100644
+index 0000000..4dddf70
+--- /dev/null
++++ b/src/utils/files.js
+@@ -0,0 +1,219 @@
++// File validation for uploads. Pure functions: no DOM, so they are unit tested directly.
++//
++// Validation has two stages:
++//   1. validateFiles()      synchronous checks on name, type (extension or MIME), size, count, duplicates.
++//   2. checkFileContents()  reads the first bytes and rejects files whose content is clearly a
++//                           different, known type than the name claims (a PDF renamed to .png).
++//
++// Neither stage proves a file is well-formed. Tools must still handle files that fail to decode.
++//
++// There is deliberately no default size or count limit. A tool sets one only where there is a real
++// technical reason; files over LARGE_FILE_BYTES just get a warning.
++
++export const LARGE_FILE_BYTES = 100 * 1024 * 1024
++
++/**
++ * An `accept` rule: { extensions: ['png', 'jpg'], mimeTypes: ['image/png', 'image/*'], label: 'PNG or JPG images' }
++ * A file is accepted if its extension OR its MIME type matches (browsers often report no MIME type).
++ * Without any extensions or MIME types, every file is accepted.
++ */
++
++const TYPE_BY_EXTENSION = {
++  png: 'png',
++  jpg: 'jpeg',
++  jpeg: 'jpeg',
++  jpe: 'jpeg',
++  gif: 'gif',
++  webp: 'webp',
++  bmp: 'bmp',
++  pdf: 'pdf',
++  svg: 'svg',
++  wav: 'wav',
++  mp3: 'mp3',
++  ogg: 'ogg',
++  oga: 'ogg',
++  opus: 'ogg',
++  flac: 'flac',
++  m4a: 'mp4',
++  mp4: 'mp4',
++}
++
++const TYPE_NAMES = {
++  png: 'PNG',
++  jpeg: 'JPEG',
++  gif: 'GIF',
++  webp: 'WebP',
++  bmp: 'BMP',
++  pdf: 'PDF',
++  svg: 'SVG',
++  wav: 'WAV',
++  mp3: 'MP3',
++  ogg: 'Ogg',
++  flac: 'FLAC',
++  mp4: 'MP4/M4A',
++}
++
++// ISO media brands that mean MP4/M4A. Other brands (HEIC, AVIF...) are not identified.
++const MP4_BRANDS = new Set(['isom', 'iso2', 'mp41', 'mp42', 'm4a ', 'm4v ', 'avc1', 'dash'])
++
++export function getExtension(name) {
++  const lastSegment = String(name).split(/[\\/]/).pop()
++  const dot = lastSegment.lastIndexOf('.')
++  return dot <= 0 || dot === lastSegment.length - 1 ? '' : lastSegment.slice(dot + 1).toLowerCase()
++}
++
++const normaliseExtension = (extension) => extension.replace(/^\./, '').toLowerCase()
++
++function matchesMimeType(mimeType, pattern) {
++  const type = mimeType.toLowerCase()
++  const wanted = pattern.toLowerCase()
++  return wanted.endsWith('/*') ? type.startsWith(wanted.slice(0, -1)) : type === wanted
++}
++
++export function isAcceptedType(file, accept = {}) {
++  const extensions = (accept.extensions ?? []).map(normaliseExtension)
++  const mimeTypes = accept.mimeTypes ?? []
++  if (extensions.length === 0 && mimeTypes.length === 0) return true
++  if (extensions.includes(getExtension(file.name))) return true
++  return Boolean(file.type) && mimeTypes.some((pattern) => matchesMimeType(file.type, pattern))
++}
++
++/** Value for <input type="file" accept="...">. */
++export function acceptAttribute(accept = {}) {
++  return [
++    ...(accept.extensions ?? []).map((extension) => `.${normaliseExtension(extension)}`),
++    ...(accept.mimeTypes ?? []),
++  ].join(',')
++}
++
++/** Human-readable list of accepted types, e.g. "PNG, JPG or WebP images". */
++export function describeAccept(accept = {}) {
++  if (accept.label) return accept.label
++  const extensions = (accept.extensions ?? []).map((extension) => normaliseExtension(extension).toUpperCase())
++  return extensions.length > 0 ? extensions.join(', ') : 'any file'
++}
++
++export const isLargeFile = (file) => file.size >= LARGE_FILE_BYTES
++
++const sameFile = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
++
++/**
++ * Splits incoming files into accepted and rejected.
++ *
++ * rules: { accept, multiple = true, maxFileSize = null (bytes), maxFiles = null }
++ * existing: files already in the list (used for duplicates and the file-count limit).
++ *
++ * Returns { accepted, rejected } where each rejected entry is { file, kind, message }.
++ * kind: 'empty' | 'type' | 'size' | 'duplicate' | 'count'. Messages are full sentences.
++ * When `multiple` is false at most one file is accepted, and it replaces any existing file.
++ */
++export function validateFiles(incoming, rules = {}, existing = []) {
++  const { accept, multiple = true, maxFileSize = null, maxFiles = null } = rules
++  const accepted = []
++  const rejected = []
++  const reject = (file, kind, message) => rejected.push({ file, kind, message })
++  const alreadyThere = multiple ? existing : []
++
++  for (const file of incoming) {
++    if (file.size === 0) {
++      reject(file, 'empty', `“${file.name}” is empty (0 bytes).`)
++    } else if (!isAcceptedType(file, accept)) {
++      reject(file, 'type', `“${file.name}” is not a supported file type. Accepted: ${describeAccept(accept)}.`)
++    } else if (maxFileSize !== null && file.size > maxFileSize) {
++      reject(file, 'size', `“${file.name}” is ${formatLimit(file.size)}, over the ${formatLimit(maxFileSize)} limit for this tool.`)
++    } else if ([...alreadyThere, ...accepted].some((other) => sameFile(other, file))) {
++      reject(file, 'duplicate', `“${file.name}” is already added.`)
++    } else if (!multiple && accepted.length === 1) {
++      reject(file, 'count', `Only one file can be used at a time, so “${file.name}” was skipped.`)
++    } else if (multiple && maxFiles !== null && alreadyThere.length + accepted.length >= maxFiles) {
++      reject(file, 'count', `“${file.name}” was skipped: this tool accepts at most ${maxFiles} files at once.`)
++    } else {
++      accepted.push(file)
++    }
++  }
++  return { accepted, rejected }
++}
++
++// Kept local so this module has no dependencies; mirrors formatBytes for messages.
++function formatLimit(bytes) {
++  if (bytes < 1024) return `${bytes} B`
++  const units = ['KB', 'MB', 'GB', 'TB']
++  let value = bytes / 1024
++  let unit = 0
++  while (value >= 1024 && unit < units.length - 1) {
++    value /= 1024
++    unit++
++  }
++  return `${value >= 10 ? Math.round(value) : Math.round(value * 10) / 10} ${units[unit]}`
++}
++
++// ── Content sniffing ────────────────────────────────────────────────
++
++const startsWith = (bytes, signature, offset = 0) =>
++  signature.every((byte, index) => bytes[offset + index] === byte)
++
++const ascii = (bytes, start, end) => String.fromCharCode(...bytes.subarray(start, end))
++
++/** Identifies a file from its first bytes: 'png', 'jpeg', 'pdf'... or null when unknown. */
++export function sniffBytes(bytes) {
++  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'png'
++  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'jpeg'
++  if (ascii(bytes, 0, 6) === 'GIF87a' || ascii(bytes, 0, 6) === 'GIF89a') return 'gif'
++  if (ascii(bytes, 0, 4) === 'RIFF') {
++    const form = ascii(bytes, 8, 12)
++    if (form === 'WEBP') return 'webp'
++    if (form === 'WAVE') return 'wav'
++    return null
++  }
++  if (ascii(bytes, 0, 4) === 'OggS') return 'ogg'
++  if (ascii(bytes, 0, 4) === 'fLaC') return 'flac'
++  if (ascii(bytes, 0, 3) === 'ID3') return 'mp3'
++  // MPEG audio frame sync (11 set bits) with a valid layer. Layer 00 is AAC, which is not identified.
++  if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 && ((bytes[1] >> 1) & 3) !== 0) return 'mp3'
++  if (ascii(bytes, 4, 8) === 'ftyp') return MP4_BRANDS.has(ascii(bytes, 8, 12)) ? 'mp4' : null
++  if (ascii(bytes, 0, 2) === 'BM' && startsWith(bytes, [0, 0, 0, 0], 6)) return 'bmp'
++  // The PDF spec allows junk before the header, within the first 1024 bytes.
++  if (ascii(bytes, 0, bytes.length).includes('%PDF-')) return 'pdf'
++  const text = new TextDecoder().decode(bytes).replace(/^﻿/, '')
++  if (/<svg[\s>]/i.test(text)) return 'svg'
++  return null
++}
++
++export async function sniffFileType(file) {
++  const bytes = new Uint8Array(await file.slice(0, 1024).arrayBuffer())
++  return sniffBytes(bytes)
++}
++
++/**
++ * Stage two: rejects files whose content is a known type that the tool does not accept.
++ * Only applies when the accept rule names at least one type we can identify, and only rejects when the
++ * content is positively identified as something else. Unidentified content is allowed through.
++ * Returns { accepted, rejected } like validateFiles (kind: 'content').
++ */
++export async function checkFileContents(files, accept = {}) {
++  const acceptedTypes = new Set(
++    (accept.extensions ?? []).map((extension) => TYPE_BY_EXTENSION[normaliseExtension(extension)]).filter(Boolean),
++  )
++  if (acceptedTypes.size === 0) return { accepted: [...files], rejected: [] }
++
++  const accepted = []
++  const rejected = []
++  for (const file of files) {
++    let sniffed = null
++    try {
++      sniffed = await sniffFileType(file)
++    } catch {
++      // Unreadable here means unreadable later; let the tool report it with its own message.
++    }
++    if (sniffed && !acceptedTypes.has(sniffed)) {
++      rejected.push({
++        file,
++        kind: 'content',
++        message: `“${file.name}” looks like a ${TYPE_NAMES[sniffed]} file, which this tool does not accept. Accepted: ${describeAccept(accept)}.`,
++      })
++    } else {
++      accepted.push(file)
++    }
++  }
++  return { accepted, rejected }
++}
+diff --git a/src/utils/format.js b/src/utils/format.js
+new file mode 100644
+index 0000000..1f84e21
+--- /dev/null
++++ b/src/utils/format.js
+@@ -0,0 +1,23 @@
++// Number and text formatting shared by the tool components.
++
++const UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
++
++/** 1536 -> "1.5 KB". Uses 1024-based units, the way operating systems show file sizes. */
++export function formatBytes(bytes) {
++  if (!Number.isFinite(bytes) || bytes < 0) return '—'
++  if (bytes < 1024) return `${Math.round(bytes)} B`
++  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), UNITS.length - 1)
++  const value = bytes / 1024 ** exponent
++  return `${value >= 10 ? Math.round(value) : Math.round(value * 10) / 10} ${UNITS[exponent]}`
++}
++
++/** "72% smaller", "12% larger" or "about the same size", comparing two byte counts. */
++export function describeSizeChange(before, after) {
++  if (!(before > 0) || !Number.isFinite(after)) return ''
++  const percent = Math.round(((after - before) / before) * 100)
++  if (percent === 0) return 'about the same size'
++  return percent < 0 ? `${-percent}% smaller` : `${percent}% larger`
++}
++
++/** pluralise(1, 'file') -> "1 file", pluralise(3, 'file') -> "3 files". */
++export const pluralise = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
+diff --git a/src/utils/job.js b/src/utils/job.js
+new file mode 100644
+index 0000000..03eb247
+--- /dev/null
++++ b/src/utils/job.js
+@@ -0,0 +1,81 @@
++// A small state machine for one long-running operation (a tool run).
++//
++//   idle -> running -> succeeded | failed | cancelled
++//
++// It guarantees what the UI relies on: only one run at a time, honest progress (a number from
++// 0 to 1, or null when unknown), cancellation through an AbortSignal, and results from a cancelled
++// or superseded run never being reported.
++
++import { describeError, isAbortError } from './errors.js'
++
++const clamp = (value) => Math.min(1, Math.max(0, value))
++
++export function createJob() {
++  const listeners = new Set()
++  let runId = 0
++  let controller = null
++  let snapshot = { state: 'idle', progress: null, message: '' }
++
++  function update(next) {
++    snapshot = { ...snapshot, ...next }
++    for (const listener of listeners) listener(snapshot)
++  }
++
++  /**
++   * Runs `task({ signal, onProgress })`. Resolves with one of:
++   *   { status: 'succeeded', value }, { status: 'failed', message }, { status: 'cancelled' },
++   *   { status: 'ignored' } (a run was already in progress, nothing was started).
++   */
++  async function run(task) {
++    if (snapshot.state === 'running') return { status: 'ignored' }
++
++    const id = ++runId
++    controller = new AbortController()
++    const { signal } = controller
++    update({ state: 'running', progress: null, message: '' })
++
++    const onProgress = (value) => {
++      if (id !== runId || snapshot.state !== 'running') return
++      update({ progress: typeof value === 'number' && Number.isFinite(value) ? clamp(value) : null })
++    }
++
++    try {
++      const value = await task({ signal, onProgress })
++      if (id !== runId || signal.aborted) return { status: 'cancelled' }
++      update({ state: 'succeeded', progress: 1 })
++      return { status: 'succeeded', value }
++    } catch (error) {
++      if (id !== runId || signal.aborted || isAbortError(error)) return { status: 'cancelled' }
++      const message = describeError(error)
++      update({ state: 'failed', progress: null, message })
++      return { status: 'failed', message }
++    }
++  }
++
++  /** Stops the current run. The UI changes immediately; the task is asked to stop through its signal. */
++  function cancel() {
++    if (snapshot.state !== 'running') return false
++    controller.abort()
++    update({ state: 'cancelled', progress: null })
++    return true
++  }
++
++  /** Returns to idle, e.g. when the inputs change. Does nothing while running. */
++  function reset() {
++    if (snapshot.state === 'running') return
++    update({ state: 'idle', progress: null, message: '' })
++  }
++
++  return {
++    run,
++    cancel,
++    reset,
++    get snapshot() {
++      return snapshot
++    },
++    subscribe(listener) {
++      listeners.add(listener)
++      return () => listeners.delete(listener)
++    },
++  }
++}
+diff --git a/src/utils/object-urls.js b/src/utils/object-urls.js
+new file mode 100644
+index 0000000..5308d83
+--- /dev/null
++++ b/src/utils/object-urls.js
+@@ -0,0 +1,19 @@
++// Tracks blob: URLs so they can be released. Each URL holds its file in memory until revoked.
++
++export function createObjectUrlStore() {
++  const urls = new Set()
++  return {
++    create(blob) {
++      const url = URL.createObjectURL(blob)
++      urls.add(url)
++      return url
++    },
++    revoke(url) {
++      if (urls.delete(url)) URL.revokeObjectURL(url)
++    },
++    revokeAll() {
++      for (const url of urls) URL.revokeObjectURL(url)
++      urls.clear()
++    },
++  }
++}
+diff --git a/src/utils/process.js b/src/utils/process.js
+new file mode 100644
+index 0000000..97fb622
+--- /dev/null
++++ b/src/utils/process.js
+@@ -0,0 +1,36 @@
++// Helpers for writing a tool's process() function.
++
++import { describeError, isAbortError, throwIfAborted } from './errors.js'
++
++/**
++ * Runs `fn(file, { signal, onProgress })` for each file in turn, reporting overall progress and
++ * isolating failures: a bad file is reported in `failures` and the rest still run.
++ * `fn` returns one output ({ name, blob }) or an array of them (a PDF split into pages, say).
++ * Cancellation (an AbortError) stops the whole run.
++ */
++export async function processEach(files, fn, { signal, onProgress } = {}) {
++  const outputs = []
++  const failures = []
++  for (const [index, file] of files.entries()) {
++    throwIfAborted(signal)
++    const reportFileProgress = (fraction) =>
++      onProgress?.((index + (Number.isFinite(fraction) ? fraction : 0)) / files.length)
++    try {
++      const produced = await fn(file, { signal, onProgress: reportFileProgress })
++      for (const output of Array.isArray(produced) ? produced : [produced]) {
++        outputs.push({ ...output, source: file })
++      }
++    } catch (error) {
++      if (isAbortError(error)) throw error
++      failures.push({ file, message: describeError(error) })
++    }
++    onProgress?.((index + 1) / files.length)
++  }
++  return { outputs, failures }
++}
++
++/** Accepts what a tool's process() may return (an array of outputs, or { outputs, failures }). */
++export function normaliseResult(result) {
++  if (Array.isArray(result)) return { outputs: result, failures: [] }
++  return { outputs: result?.outputs ?? [], failures: result?.failures ?? [] }
++}
+diff --git a/src/utils/zip.js b/src/utils/zip.js
+new file mode 100644
+index 0000000..0c01b3f
+--- /dev/null
++++ b/src/utils/zip.js
+@@ -0,0 +1,108 @@
++// Minimal ZIP writer ("store" method, no compression), so several results can be downloaded as one
++// file without a dependency. Images, PDFs and audio are already compressed, so storing loses little.
++//
++// Limits of this implementation: no ZIP64, so at most 65,535 files and under 4 GiB in total.
++
++import { ToolError } from './errors.js'
++import { uniqueNames } from './filenames.js'
++
++const MAX_ENTRIES = 0xffff
++const MAX_BYTES = 0xffffffff
++
++const CRC_TABLE = (() => {
++  const table = new Uint32Array(256)
++  for (let n = 0; n < 256; n++) {
++    let c = n
++    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
++    table[n] = c >>> 0
++  }
++  return table
++})()
++
++function updateCrc(crc, chunk) {
++  let value = crc
++  for (let i = 0; i < chunk.length; i++) value = CRC_TABLE[(value ^ chunk[i]) & 0xff] ^ (value >>> 8)
++  return value >>> 0
++}
++
++/** CRC-32 of a Blob, read in chunks so large files are not loaded into memory at once. */
++export async function crc32(blob) {
++  const reader = blob.stream().getReader()
++  let crc = 0xffffffff
++  for (;;) {
++    const { done, value } = await reader.read()
++    if (done) break
++    crc = updateCrc(crc, value)
++  }
++  return (crc ^ 0xffffffff) >>> 0
++}
++
++function dosDateTime(date) {
++  const year = Math.max(date.getFullYear(), 1980)
++  return {
++    time: (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1),
++    date: ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate(),
++  }
++}
++
++/** Creates a ZIP Blob from entries: [{ name, blob }]. Names are made unique. */
++export async function createZip(entries, now = new Date()) {
++  if (entries.length > MAX_ENTRIES) {
++    throw new ToolError('There are too many files for one ZIP. Download them individually instead.')
++  }
++  const encoder = new TextEncoder()
++  const names = uniqueNames(entries.map((entry) => entry.name))
++  const { time, date } = dosDateTime(now)
++  const parts = []
++  const central = []
++  let offset = 0
++
++  for (const [index, entry] of entries.entries()) {
++    const nameBytes = encoder.encode(names[index])
++    const size = entry.blob.size
++    const crc = await crc32(entry.blob)
++
++    const local = new DataView(new ArrayBuffer(30))
++    local.setUint32(0, 0x04034b50, true)
++    local.setUint16(4, 20, true) // version needed
++    local.setUint16(6, 0x0800, true) // flags: names are UTF-8
++    local.setUint16(8, 0, true) // method: stored
++    local.setUint16(10, time, true)
++    local.setUint16(12, date, true)
++    local.setUint32(14, crc, true)
++    local.setUint32(18, size, true)
++    local.setUint32(22, size, true)
++    local.setUint16(26, nameBytes.length, true)
++    local.setUint16(28, 0, true)
++
++    const record = new DataView(new ArrayBuffer(46))
++    record.setUint32(0, 0x02014b50, true)
++    record.setUint16(4, 20, true) // version made by
++    record.setUint16(6, 20, true) // version needed
++    record.setUint16(8, 0x0800, true)
++    record.setUint16(10, 0, true)
++    record.setUint16(12, time, true)
++    record.setUint16(14, date, true)
++    record.setUint32(16, crc, true)
++    record.setUint32(20, size, true)
++    record.setUint32(24, size, true)
++    record.setUint16(28, nameBytes.length, true)
++    // extra, comment, disk, internal and external attributes stay 0
++    record.setUint32(42, offset, true)
++    central.push(record.buffer, nameBytes)
++
++    parts.push(local.buffer, nameBytes, entry.blob)
++    offset += 30 + nameBytes.length + size
++    if (offset > MAX_BYTES) throw new ToolError('These files are too large for one ZIP. Download them individually instead.')
++  }
++
++  const centralSize = central.reduce((total, part) => total + part.byteLength, 0)
++  const end = new DataView(new ArrayBuffer(22))
++  end.setUint32(0, 0x06054b50, true)
++  end.setUint16(8, entries.length, true)
++  end.setUint16(10, entries.length, true)
++  end.setUint32(12, centralSize, true)
++  end.setUint32(16, offset, true)
++
++  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' })
++}
+diff --git a/tests/e2e/fixture.mjs b/tests/e2e/fixture.mjs
+index 400fc34..612f99c 100644
+--- a/tests/e2e/fixture.mjs
++++ b/tests/e2e/fixture.mjs
+@@ -4,39 +4,36 @@
+ // It builds a throwaway copy of the project in the OS temp folder with one tool marked
+ // available. Your working tree and registry are never modified.
+ 
+-import { execFileSync } from 'node:child_process'
+-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+-import { tmpdir } from 'node:os'
++import { readFile } from 'node:fs/promises'
+ import path from 'node:path'
+-import { fileURLToPath } from 'node:url'
+-import { createRecorder, VIEWPORTS, launchBrowser, newPage, serveStatic } from './harness.mjs'
++import { buildFixture, createRecorder, VIEWPORTS, launchBrowser, newPage, serveStatic } from './harness.mjs'
+ 
+-const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+-const copy = await mkdtemp(path.join(tmpdir(), 'nexaris-fixture-'))
+ const { check, report } = createRecorder()
+ let exitCode = 1
++let fixture
+ 
+ try {
+-  for (const entry of ['build', 'src', 'public', 'index.html', 'package.json', 'site.config.js', 'vite.config.js']) {
+-    await cp(path.join(repo, entry), path.join(copy, entry), { recursive: true })
+-  }
+-  await symlink(path.join(repo, 'node_modules'), path.join(copy, 'node_modules'), 'junction')
+-
+-  const registryPath = path.join(copy, 'src/tools/registry.js')
+-  const registry = await readFile(registryPath, 'utf8')
+-  const start = registry.indexOf("id: 'image-converter'")
+-  const flagAt = registry.indexOf("status: 'coming-soon'", start)
+-  if (start < 0 || flagAt < 0) throw new Error('fixture: could not find image-converter in the registry')
+-  const flag = "status: 'coming-soon'"
+-  await writeFile(registryPath, registry.slice(0, flagAt) + "status: 'available'" + registry.slice(flagAt + flag.length))
+-
+-  execFileSync(process.execPath, [path.join(copy, 'node_modules/vite/bin/vite.js'), 'build'], {
+-    cwd: copy,
+-    env: { ...process.env, SITE_URL: 'https://example.test' },
+-    stdio: 'pipe',
++  fixture = await buildFixture(async ({ read, write }) => {
++    const registry = await read('src/tools/registry.js')
++    const start = registry.indexOf("id: 'image-converter'")
++    const flagAt = registry.indexOf("status: 'coming-soon'", start)
++    if (start < 0 || flagAt < 0) throw new Error('fixture: could not find image-converter in the registry')
++    const flag = "status: 'coming-soon'"
++    await write(
++      'src/tools/registry.js',
++      registry.slice(0, flagAt) +
++        "status: 'available', help: { steps: ['Add an image.', 'Pick a format.', 'Download the result.'], faq: [{ q: 'Is it free?', a: 'Yes.' }] }" +
++        registry.slice(flagAt + flag.length),
++    )
++    // A minimal tool module so the page has a workspace.
++    await write(
++      'src/tools/convert/image-converter.js',
++      "import { createFileWorkflow } from '../../components/tool/file-workflow.js'\n" +
++        "export default createFileWorkflow({ accept: { extensions: ['png'], label: 'PNG images' }, runLabel: 'Go', process: async () => [] })\n",
++    )
+   })
+ 
+-  const dist = path.join(copy, 'dist')
++  const dist = fixture.dist
+   const toolHtml = await readFile(path.join(dist, 'tools/image-converter/index.html'), 'utf8')
+   const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8')
+   check('tool page is generated', toolHtml.includes('<title>Image Converter – Nexaris</title>'))
+@@ -80,6 +77,6 @@ try {
+ } catch (error) {
+   console.error(error)
+ } finally {
+-  await rm(copy, { recursive: true, force: true })
++  await fixture?.cleanup()
+ }
+ process.exit(exitCode)
+diff --git a/tests/e2e/foundation.mjs b/tests/e2e/foundation.mjs
+new file mode 100644
+index 0000000..2ea03f3
+--- /dev/null
++++ b/tests/e2e/foundation.mjs
+@@ -0,0 +1,528 @@
++// Browser tests for the shared tool foundation (tool page shell + file workflow).
++//
++// While every real tool is "coming soon" there is nothing to drive, so this builds a throwaway
++// copy of the project in the OS temp folder with two TEST-ONLY tools added (see below), then
++// exercises the real UI in Chrome. Your working tree is never modified, and the test tools are
++// never part of the real site.
++//
++//   foundation-test    edit category, multiple files, reorderable, settings, compare, ZIP
++//   foundation-single  convert category, one file only, no settings
++
++import { execFileSync } from 'node:child_process'
++import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
++import { tmpdir } from 'node:os'
++import path from 'node:path'
++import { VIEWPORTS, axeSource, buildFixture, createRecorder, launchBrowser, newPage, serveStatic } from './harness.mjs'
++import { makePng, pngSize } from '../helpers/png.js'
++import { readZip } from '../helpers/zip-reader.js'
++
++const MAIN_TOOL = `
++import { createFileWorkflow } from '../../components/tool/file-workflow.js'
++import { ToolError } from '../../utils/errors.js'
++import { outputName } from '../../utils/filenames.js'
++import { processEach } from '../../utils/process.js'
++
++const delay = (ms, signal) => new Promise((resolve, reject) => {
++  const timer = setTimeout(resolve, ms)
++  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Cancelled', 'AbortError')) })
++})
++
++function silentWav() {
++  const bytes = new Uint8Array(44 + 800)
++  const view = new DataView(bytes.buffer)
++  const text = (at, s) => [...s].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0) })
++  text(0, 'RIFF'); view.setUint32(4, 36 + 800, true); text(8, 'WAVEfmt ')
++  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
++  view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true)
++  text(36, 'data'); view.setUint32(40, 800, true)
++  return new Blob([bytes], { type: 'audio/wav' })
++}
++
++export default createFileWorkflow({
++  accept: { extensions: ['png', 'jpg', 'jpeg', 'txt'], mimeTypes: ['image/png', 'image/jpeg', 'text/plain'], label: 'PNG, JPG or TXT files' },
++  reorderable: true,
++  maxFiles: 6,
++  maxFileSize: 5 * 1024 * 1024,
++  hint: 'Test tool limits: 6 files, 5 MB each.',
++  settings: [
++    { id: 'format', type: 'select', label: 'Output format', options: [{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }], default: 'png' },
++    { id: 'quality', type: 'range', label: 'Quality', min: 1, max: 100, default: 80, format: (v) => v + '%', showWhen: (v) => v.format === 'jpeg' },
++    { id: 'width', type: 'number', label: 'Width (px)', min: 1, max: 200, integer: true, required: true, default: 50 },
++    { id: 'suffix', type: 'text', label: 'Name suffix', default: '-out' },
++    { id: 'slow', type: 'checkbox', label: 'Slow mode (test only)', default: false },
++  ],
++  runLabel: 'Convert',
++  compare: true,
++  zipName: 'test-output.zip',
++  async process(files, settings, { signal, onProgress }) {
++    if (settings.suffix === 'FAIL') throw new ToolError('The suffix FAIL is not allowed.')
++    return processEach(files, async (file, { onProgress: report }) => {
++      if (file.name.includes('bad')) throw new ToolError('This file is not valid.')
++      if (file.name.includes('crash')) throw new Error('internal secret detail')
++      if (settings.slow) for (let i = 1; i <= 5; i++) { await delay(250, signal); report(i / 5) }
++      if (file.type.startsWith('image/')) {
++        const bitmap = await createImageBitmap(file)
++        const canvas = document.createElement('canvas')
++        canvas.width = settings.width
++        canvas.height = Math.max(1, Math.round((bitmap.height / bitmap.width) * settings.width))
++        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
++        const mime = settings.format === 'jpeg' ? 'image/jpeg' : 'image/png'
++        const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, settings.quality / 100))
++        return { name: outputName(file.name, { extension: settings.format === 'jpeg' ? 'jpg' : 'png', suffix: settings.suffix }), blob }
++      }
++      const text = (await file.text()).toUpperCase()
++      if (file.name.includes('pdf')) return { name: outputName(file.name, { extension: 'pdf', suffix: settings.suffix }), blob: new Blob(['%PDF-1.4\\n%%EOF'], { type: 'application/pdf' }) }
++      if (file.name.includes('audio')) return { name: outputName(file.name, { extension: 'wav', suffix: settings.suffix }), blob: silentWav() }
++      return { name: outputName(file.name, { extension: 'txt', suffix: settings.suffix }), blob: new Blob([text], { type: 'text/plain' }) }
++    }, { signal, onProgress })
++  },
++})
++`
++
++const SINGLE_TOOL = `
++import { createFileWorkflow } from '../../components/tool/file-workflow.js'
++export default createFileWorkflow({
++  accept: { extensions: ['png'], mimeTypes: ['image/png'], label: 'PNG images' },
++  multiple: false,
++  runLabel: 'Copy image',
++  compare: true,
++  async process(files) { return [{ name: files[0].name.replace(/\\.png$/, '') + '-copy.png', blob: files[0] }] },
++})
++`
++
++const entry = (id, name, category) => `{
++    id: '${id}', name: '${name}', category: '${category}', icon: 'ImageUp',
++    description: 'Test-only tool used by the foundation tests.', keywords: ['test'], status: 'available',
++    help: { steps: ['Add your files.', 'Check the settings.', 'Run it and download the result.'],
++      faq: [{ q: 'Is this a real tool?', a: 'No, it only exists in the test build.' }], notes: ['Test note.'] },
++  },`
++
++const { check, report } = createRecorder()
++let exitCode = 1
++let fixture
++let scratch
++
++try {
++  scratch = await mkdtemp(path.join(tmpdir(), 'nexaris-downloads-'))
++  fixture = await buildFixture(async ({ read, write }) => {
++    const registry = await read('src/tools/registry.js')
++    await write(
++      'src/tools/registry.js',
++      registry.replace('export const TOOLS = [', `export const TOOLS = [\n  ${entry('foundation-test', 'Foundation Test', 'edit')}\n  ${entry('foundation-single', 'Foundation Single', 'convert')}`),
++    )
++    await write('src/tools/edit/foundation-test.js', MAIN_TOOL)
++    await write('src/tools/convert/foundation-single.js', SINGLE_TOOL)
++  })
++
++  const site = await serveStatic(fixture.dist)
++  const browser = await launchBrowser()
++  const URL_MAIN = `${site.url}/tools/foundation-test/`
++  const URL_SINGLE = `${site.url}/tools/foundation-single/`
++
++  const openTool = async (url = URL_MAIN, { viewport = VIEWPORTS.desktop, colorScheme = 'light', acceptDownloads = true } = {}) => {
++    const context = await browser.newContext({ viewport, colorScheme, acceptDownloads })
++    const page = await newPage(context)
++    await page.goto(url)
++    await page.waitForSelector('.file-workflow')
++    return page
++  }
++  const png = (name, w = 20, h = 10, color) => ({ name, mimeType: 'image/png', buffer: makePng(w, h, color) })
++  const txt = (name, text = 'hello') => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })
++  const addFiles = async (page, files) => {
++    await page.setInputFiles('.dropzone-input', files)
++    await page.waitForTimeout(150)
++  }
++  const names = (page) => page.locator('.file-item .file-name').allTextContents()
++  const runDisabled = (page) => page.locator('.run-button').getAttribute('aria-disabled')
++  const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
++  const axe = async (page, label) => {
++    await page.evaluate(axeSource)
++    const violations = await page.evaluate(async () =>
++      (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].target}`),
++    )
++    check(`axe: ${label}`, violations.length === 0, violations.join('; '))
++  }
++  const runAndWait = async (page) => {
++    await page.locator('.run-button').click()
++    await page.waitForSelector('.results:not([hidden])', { timeout: 10000 })
++  }
++  const download = async (page, locator) => {
++    const [dl] = await Promise.all([page.waitForEvent('download'), locator.click()])
++    const file = path.join(scratch, `${Math.random().toString(36).slice(2)}-${dl.suggestedFilename()}`)
++    await dl.saveAs(file)
++    return { name: dl.suggestedFilename(), bytes: await readFile(file), file }
++  }
++
++  // ── 1. Static HTML and page shell ─────────────────────────────────
++  const staticHtml = await readFile(path.join(fixture.dist, 'tools/foundation-test/index.html'), 'utf8')
++  check('static HTML has title, h1, help steps and FAQ before JavaScript runs',
++    staticHtml.includes('<title>Foundation Test – Nexaris</title>') && staticHtml.includes('<h1>Foundation Test</h1>') &&
++    staticHtml.includes('Check the settings.') && staticHtml.includes('Is this a real tool?'))
++  check('static HTML has a canonical URL', staticHtml.includes('href="https://example.test/tools/foundation-test/"'))
++
++  {
++    const page = await openTool()
++    check('exactly one h1 with the tool name', (await page.locator('h1').allTextContents()).join() === 'Foundation Test')
++    check('description shown', (await page.locator('.tool-description').textContent()).includes('Test-only tool'))
++    check('privacy note shown', (await page.locator('.tool-privacy').textContent()).includes('not uploaded'))
++    const crumbs = await page.locator('.breadcrumb a').evaluateAll((links) => links.map((a) => [a.textContent, a.getAttribute('href')]))
++    check('breadcrumb links to Home and the category', JSON.stringify(crumbs) === '[["Home","/"],["Edit","/edit/"]]', JSON.stringify(crumbs))
++    check('breadcrumb marks the current page', (await page.locator('.breadcrumb [aria-current=page]').textContent()) === 'Foundation Test')
++    check('header highlights the tool category', (await page.locator('.site-nav a[aria-current=true]').textContent()) === 'Edit')
++    check('help steps rendered from registry data', (await page.locator('.help-steps li').count()) === 3)
++    const details = page.locator('.help-faq details').first()
++    await details.locator('summary').click()
++    check('FAQ item expands', await details.evaluate((d) => d.open))
++    check('help notes rendered', (await page.locator('.help-notes li').allTextContents()).join() === 'Test note.')
++    check('empty state: run is disabled with an explanation',
++      (await runDisabled(page)) === 'true' && (await page.locator('.run-hint').textContent()).includes('Add at least one file'))
++    check('drop zone states accepted types and limits',
++      (await page.locator('.dropzone-hint').textContent()).includes('PNG, JPG or TXT files') && (await page.locator('.dropzone-hint').textContent()).includes('6 files'))
++    // favourite
++    const fav = page.locator('.tool-header .fav-button')
++    check('favourite starts unpressed', (await fav.getAttribute('aria-pressed')) === 'false')
++    await fav.click()
++    check('favourite toggles', (await fav.getAttribute('aria-pressed')) === 'true')
++    check('favourite is stored', (await page.evaluate(() => localStorage.getItem('nexaris:favourites'))).includes('foundation-test'))
++    await page.reload(); await page.waitForSelector('.file-workflow')
++    check('favourite persists across reload', (await page.locator('.tool-header .fav-button').getAttribute('aria-pressed')) === 'true')
++    check('no console errors on load', page.errors.length === 0, page.errors.join(' | '))
++    await page.context().close()
++  }
++
++  // ── 2. File input: browse, drop, keyboard ─────────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('a.png'), png('b.png')])
++    check('browse adds files', (await names(page)).join() === 'a.png,b.png')
++    check('file count and total size shown', (await page.locator('.file-count').textContent()).startsWith('2 files'))
++    check('image files get a thumbnail', (await page.locator('.file-thumb').count()) === 2)
++    check('run becomes available', (await runDisabled(page)) === 'false')
++
++    // drag over / leave / drop with synthetic events
++    await page.evaluate(() => {
++      const zone = document.querySelector('.dropzone')
++      const transfer = new DataTransfer()
++      transfer.items.add(new File([new Uint8Array([1, 2, 3])], 'dropped.txt', { type: 'text/plain' }))
++      window.__transfer = transfer
++      zone.dispatchEvent(new DragEvent('dragenter', { dataTransfer: transfer, bubbles: true, cancelable: true }))
++    })
++    check('drag over highlights the drop zone', await page.locator('.dropzone').evaluate((z) => z.classList.contains('is-dragover')))
++    await page.evaluate(() => document.querySelector('.dropzone').dispatchEvent(new DragEvent('dragleave', { dataTransfer: window.__transfer, bubbles: true })))
++    check('leaving removes the highlight', !(await page.locator('.dropzone').evaluate((z) => z.classList.contains('is-dragover'))))
++    await page.evaluate(() => document.querySelector('.dropzone').dispatchEvent(new DragEvent('drop', { dataTransfer: window.__transfer, bubbles: true, cancelable: true })))
++    await page.waitForTimeout(150)
++    check('drop adds the file', (await names(page)).join() === 'a.png,b.png,dropped.txt')
++
++    const prevented = await page.evaluate(() => {
++      const transfer = new DataTransfer()
++      transfer.items.add(new File([new Uint8Array([1])], 'x.png', { type: 'image/png' }))
++      const event = new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true })
++      document.querySelector('h1').dispatchEvent(event)
++      return event.defaultPrevented
++    })
++    check('a file dropped outside the drop zone does not navigate away', prevented)
++    check('and does not add a file', (await names(page)).length === 3)
++
++    // keyboard: reach the button with Tab, open the picker with Enter
++    await page.locator('.dropzone button').focus()
++    check('the Choose button is focused', await page.evaluate(() => document.activeElement?.textContent?.includes('Choose files')))
++    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')])
++    check('Enter on "Choose files" opens the file picker', chooser.isMultiple())
++    await chooser.setFiles([png('c.png')])
++    await page.waitForTimeout(150)
++    check('files from the picker are added', (await names(page)).length === 4)
++    await page.context().close()
++  }
++
++  // ── 3. Validation messages ────────────────────────────────────────
++  {
++    const page = await openTool()
++    const alertText = () => page.locator('.tool-alerts [role=alert]').textContent()
++    await addFiles(page, [{ name: 'photo.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a....') }])
++    check('wrong type is rejected with the accepted types listed', (await alertText()).includes('photo.gif') && (await alertText()).includes('PNG, JPG or TXT files'))
++    check('nothing was added', (await names(page)).length === 0)
++    await addFiles(page, [{ name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) }])
++    check('empty file rejected', (await alertText()).includes('empty'))
++    await addFiles(page, [{ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(6 * 1024 * 1024, 1) }])
++    check('too-large file rejected, limit stated', (await alertText()).includes('over the 5 MB limit'))
++    await addFiles(page, [{ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('%PDF-1.4\nfake') }])
++    check('a PDF renamed .png is rejected by content', (await alertText()).includes('looks like a PDF'))
++    // Real files on disk keep a stable modified time, like files a user picks twice.
++    const onDisk = {}
++    for (const n of ['a.png', 'b.png']) { onDisk[n] = path.join(scratch, n); await writeFile(onDisk[n], makePng(20, 10)) }
++    await addFiles(page, [onDisk['a.png']])
++    check('a valid file clears the earlier error', (await page.locator('.tool-alerts [role=alert]').count()) === 0)
++    await addFiles(page, [onDisk['a.png'], onDisk['b.png']])
++    check('adding the same file again is reported as a duplicate, valid new file still added',
++      (await alertText()).includes('already added') && (await names(page)).join() === 'a.png,b.png')
++    await addFiles(page, ['c', 'd', 'e', 'f', 'g'].map((n) => png(`${n}.png`)))
++    check('file count limit enforced and explained', (await names(page)).length === 6 && (await alertText()).includes('at most 6 files'))
++    await axe(page, 'validation error state')
++    await page.context().close()
++  }
++
++  // ── 4. Settings ───────────────────────────────────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('a.png')])
++    check('conditional field hidden when it does not apply', !(await page.locator('[data-field=quality]').isVisible()))
++    await page.selectOption('#main select', 'jpeg')
++    check('conditional field appears', await page.locator('[data-field=quality]').isVisible())
++    await page.locator('[data-field=quality] input').fill('40')
++    check('range value is shown formatted', (await page.locator('[data-field=quality] output').textContent()) === '40%')
++    await page.selectOption('#main select', 'png')
++    await page.locator('[data-field=width] input').fill('')
++    check('invalid setting shows an inline error', (await page.locator('[data-field=width] .field-error').textContent()).includes('Enter a value'))
++    check('invalid input is marked', (await page.locator('[data-field=width] input').getAttribute('aria-invalid')) === 'true')
++    check('run is blocked and says why', (await runDisabled(page)) === 'true' && (await page.locator('.run-hint').textContent()).includes('Fix the highlighted settings'))
++    await page.locator('.run-button').click({ force: true })
++    check('clicking the blocked run does nothing', (await page.locator('.results:not([hidden])').count()) === 0)
++    await page.locator('[data-field=width] input').fill('500')
++    check('out-of-range value is explained', (await page.locator('[data-field=width] .field-error').textContent()).includes('at most 200'))
++    await axe(page, 'settings error state')
++    await page.locator('[data-field=width] input').fill('30')
++    check('fixing the setting re-enables run', (await runDisabled(page)) === 'false' && (await page.locator('[data-field=width] .field-error').isHidden()))
++    await page.context().close()
++  }
++
++  // ── 5. Processing, results, downloads, recents ────────────────────
++  {
++    const page = await openTool()
++    check('no recents before any run', (await page.evaluate(() => localStorage.getItem('nexaris:recents'))) === null)
++    await addFiles(page, [png('photo.png', 100, 50)])
++    await runAndWait(page)
++    check('results show a summary with the size change', (await page.locator('.results-summary').textContent()).includes('1 file ready'))
++    check('focus moves to the results heading', await page.evaluate(() => document.activeElement?.id === 'results-heading'))
++    check('result has an image preview', (await page.locator('.output-preview img').count()) === 1)
++    check('result is named from the original', (await page.locator('.output-name').textContent()) === 'photo-out.png')
++    check('before/after comparison is shown for one image', (await page.locator('.compare').count()) === 1)
++    const slider = page.locator('.compare-slider')
++    await slider.focus()
++    await page.keyboard.press('ArrowRight')
++    await page.keyboard.press('ArrowRight')
++    check('comparison slider works with the keyboard', (await slider.inputValue()) === '52')
++    check('comparison position is applied', (await page.locator('.compare-stage').evaluate((s) => s.style.getPropertyValue('--compare-position'))) === '52%')
++    check('comparison announces its value', (await slider.getAttribute('aria-valuetext')) === '52% before, 48% after')
++    const dl = await download(page, page.locator('.output-item .button'))
++    check('download has the sensible filename', dl.name === 'photo-out.png', dl.name)
++    check('download is a real PNG of the requested width', dl.bytes.subarray(1, 4).toString() === 'PNG' && pngSize(dl.bytes).width === 50, JSON.stringify(pngSize(dl.bytes)))
++    check('recents recorded after a successful run', (await page.evaluate(() => localStorage.getItem('nexaris:recents'))).includes('foundation-test'))
++    await axe(page, 'results with comparison (light)')
++
++    // stale results
++    await page.locator('[data-field=width] input').fill('60')
++    check('changing settings after a run marks the result as out of date', await page.locator('.stale-note').isVisible(), `${await page.locator('.results').innerHTML().then((h) => h.slice(0, 200))} errors=${page.errors}`)
++    check('the old result stays available', (await page.locator('.output-item').count()) === 1)
++    await runAndWait(page)
++    check('running again clears the out-of-date note', (await page.locator('.stale-note').count()) === 0)
++    const second = await download(page, page.locator('.output-item .button'))
++    check('re-run used the new settings', pngSize(second.bytes).width === 60)
++
++    // changing the file list clears the results
++    await page.locator('.file-item .icon-button[aria-label^=Remove]').click()
++    check('removing a file clears the results', (await page.locator('.results:not([hidden])').count()) === 0)
++    check('focus stays usable after removing the last file', await page.evaluate(() => document.activeElement?.closest('.dropzone') !== null))
++    await page.context().close()
++  }
++
++  // ── 6. Multiple outputs, ZIP, preview kinds ───────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('one.png'), png('two.png'), txt('note.txt', 'hello world'), txt('doc-pdf.txt'), txt('clip-audio.txt')])
++    await runAndWait(page)
++    check('five outputs listed', (await page.locator('.output-item').count()) === 5)
++    check('no before/after slider for several files', (await page.locator('.compare').count()) === 0)
++    check('text output previewed', (await page.locator('.preview-text').first().textContent()).includes('HELLO WORLD'))
++    check('PDF output gets a document card with an open link', (await page.locator('.preview-card a').count()) === 1)
++    check('audio output gets a player', (await page.locator('audio.preview-audio').count()) === 1)
++    const zip = await download(page, page.getByRole('button', { name: /Download all as ZIP/ }))
++    check('ZIP uses the tool-supplied name', zip.name === 'test-output.zip', zip.name)
++    const entries = await readZip(new Blob([zip.bytes]))
++    check('ZIP contains every output with the right names', entries.map((e) => e.name).join() === 'one-out.png,two-out.png,note-out.txt,doc-pdf-out.pdf,clip-audio-out.wav', entries.map((e) => e.name).join())
++    check('ZIP text entry has the right content', new TextDecoder().decode(entries[2].data) === 'HELLO WORLD')
++    let unzipOk = true
++    try { execFileSync('unzip', ['-t', zip.file], { stdio: 'pipe' }) } catch (error) { unzipOk = error.code === 'ENOENT' }
++    check('ZIP passes the system unzip integrity test', unzipOk)
++    check('individual downloads exist for each result', (await page.locator('.output-item .button').count()) === 5)
++    await axe(page, 'multiple results with previews')
++    await page.context().close()
++  }
++
++  // ── 7. Failures ───────────────────────────────────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('good.png'), png('bad.png'), txt('crash.txt')])
++    await runAndWait(page)
++    check('good files still produce results when one fails', (await page.locator('.output-item').count()) === 1)
++    const failures = await page.locator('.results .callout-error').textContent()
++    check('a known failure shows its own message', failures.includes('bad.png') && failures.includes('This file is not valid.'))
++    check('an unexpected failure shows a generic message without internals', failures.includes('crash.txt') && !failures.includes('internal secret') && failures.includes('Something went wrong'))
++    await page.context().close()
++  }
++  {
++    const page = await openTool()
++    await addFiles(page, [png('bad.png')])
++    await page.locator('.run-button').click()
++    await page.waitForSelector('.tool-alerts [role=alert]')
++    check('when nothing can be produced an error is shown', (await page.locator('.tool-alerts').textContent()).includes('Nothing could be produced'))
++    check('no results are shown', (await page.locator('.results:not([hidden])').count()) === 0)
++    check('a failed run is not recorded as a recent tool', (await page.evaluate(() => localStorage.getItem('nexaris:recents'))) === null)
++    check('run is available again after a failure', (await runDisabled(page)) === 'false')
++    await page.locator('.file-item .icon-button[aria-label^=Remove]').click()
++    await addFiles(page, [png('fine.png')])
++    await page.locator('[data-field=suffix] input').fill('FAIL')
++    await page.locator('.run-button').click()
++    await page.waitForSelector('.callout-error')
++    check('a thrown tool error is shown to the user', (await page.locator('.tool-alerts').textContent()).includes('The suffix FAIL is not allowed.'))
++    await page.context().close()
++  }
++
++  // ── 8. Progress, cancel, locked controls ──────────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('a.png'), png('b.png')])
++    await page.locator('[data-field=slow] input').check()
++    await page.locator('.run-button').click()
++    await page.waitForFunction(() => { const p = document.querySelector('.tool-progress'); return p && p.value > 0 && p.value < 1 })
++    check('progress is shown while running', await page.locator('.tool-progress').isVisible())
++    const value = await page.locator('.tool-progress').evaluate((p) => p.value)
++    check('progress reflects real work (between 0 and 1)', value > 0 && value < 1, String(value))
++    check('run button shows it is busy and is disabled', (await page.locator('.run-button').textContent()) === 'Processing…' && (await runDisabled(page)) === 'true')
++    check('cancel is offered', await page.locator('.file-workflow >> text=Cancel').isVisible())
++    check('inputs are locked while running',
++      (await page.locator('.dropzone button').isDisabled()) && (await page.locator('.file-item .icon-button').first().isDisabled()) &&
++      (await page.locator('.settings-fields').evaluate((f) => f.disabled)))
++    await page.locator('.run-button').click({ force: true })
++    check('a second run cannot be started', (await page.locator('.tool-progress').count()) === 1 && (await page.locator('.callout-error').count()) === 0)
++    await axe(page, 'running state')
++    await page.getByRole('button', { name: 'Cancel' }).click()
++    const alertsAfterCancel = await page.locator('.tool-alerts').innerHTML()
++    check('cancel stops immediately and says so', alertsAfterCancel.includes('cancelled'), alertsAfterCancel)
++    check('no results after cancelling', (await page.locator('.results:not([hidden])').count()) === 0)
++    check('controls are unlocked after cancelling', (await runDisabled(page)) === 'false' && !(await page.locator('.dropzone button').isDisabled()))
++    await page.waitForTimeout(1500)
++    check('a cancelled run never produces late results', (await page.locator('.results:not([hidden])').count()) === 0)
++    check('cancelled run is not recorded as a recent tool', (await page.evaluate(() => localStorage.getItem('nexaris:recents'))) === null)
++    await page.locator('.run-button').click()
++    await page.waitForSelector('.results:not([hidden])', { timeout: 15000 })
++    check('running again after cancelling works', (await page.locator('.output-item').count()) === 2)
++    await page.context().close()
++  }
++
++  // ── 9. Reorder, clear all, large files ────────────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('a.png'), png('b.png'), png('c.png')])
++    check('first item cannot move up, last cannot move down',
++      (await page.getByRole('button', { name: 'Move a.png up' }).isDisabled()) && (await page.getByRole('button', { name: 'Move c.png down' }).isDisabled()))
++    await page.getByRole('button', { name: 'Move c.png up' }).click()
++    check('items can be reordered', (await names(page)).join() === 'a.png,c.png,b.png')
++    await page.getByRole('button', { name: 'Remove c.png' }).click()
++    check('items can be removed individually', (await names(page)).join() === 'a.png,b.png')
++
++    const clear = page.getByRole('button', { name: 'Clear all' })
++    await clear.click()
++    check('clear all asks for confirmation', await page.locator('dialog[open]').isVisible())
++    check('cancel is the focused default', await page.evaluate(() => document.activeElement?.textContent === 'Cancel'))
++    await axe(page, 'confirm dialog open')
++    await page.keyboard.press('Escape')
++    check('Escape keeps the files', (await names(page)).length === 2 && (await page.locator('dialog[open]').count()) === 0)
++    check('focus returns to Clear all', await page.evaluate(() => document.activeElement?.textContent?.includes('Clear all')))
++    await clear.click()
++    await page.getByRole('button', { name: 'Cancel' }).click()
++    check('Cancel keeps the files', (await names(page)).length === 2)
++    await clear.click()
++    await page.getByRole('button', { name: 'Remove all' }).click()
++    await page.waitForFunction(() => document.querySelectorAll('.file-item').length === 0)
++    check('confirming removes every file', (await names(page)).length === 0 && (await runDisabled(page)) === 'true')
++
++    await page.context().close()
++  }
++
++  // ── 10. Single-file tool ──────────────────────────────────────────
++  {
++    const page = await openTool(URL_SINGLE)
++    check('single-file wording', (await page.locator('.dropzone button').textContent()).includes('Choose a file') && (await page.locator('#files-heading').textContent()) === 'Your file')
++    check('single-file input is not multiple', !(await page.locator('.dropzone-input').evaluate((i) => i.multiple)))
++    check('tool with no settings says so', (await page.locator('.panel-empty').textContent()).includes('no settings'))
++    check('header highlights the Convert category', (await page.locator('.site-nav a[aria-current=true]').textContent()) === 'Convert')
++    await page.evaluate(() => {
++      const transfer = new DataTransfer()
++      transfer.items.add(new File([new ArrayBuffer(100 * 1024 * 1024)], 'huge.png', { type: 'image/png' }))
++      document.querySelector('.dropzone').dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }))
++    })
++    await page.waitForSelector('.file-item', { timeout: 15000 })
++    check('a 100 MB file is not blocked when the tool sets no limit', (await names(page)).join() === 'huge.png')
++    check('it gets a non-blocking warning', await page.locator('.tool-note').isVisible())
++    await page.locator('.file-item .icon-button[aria-label^=Remove]').click()
++    check('the warning goes away with the file', await page.locator('.tool-note').isHidden())
++    await addFiles(page, [png('first.png')])
++    await addFiles(page, [png('second.png')])
++    check('a new file replaces the previous one', (await names(page)).join() === 'second.png')
++    await page.evaluate(() => {
++      const transfer = new DataTransfer()
++      for (const n of ['x.png', 'y.png']) transfer.items.add(new File([new Uint8Array([1, 2])], n, { type: 'image/png' }))
++      document.querySelector('.dropzone').dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }))
++    })
++    await page.waitForTimeout(200)
++    check('dropping two files keeps one and explains', (await names(page)).join() === 'x.png' && (await page.locator('.tool-alerts').textContent()).includes('Only one file'))
++    check('no Clear all for a single file', await page.getByRole('button', { name: 'Clear all' }).isHidden())
++    await addFiles(page, [png('final.png', 30, 30)])
++    await runAndWait(page)
++    check('single result has no ZIP button', (await page.getByRole('button', { name: /ZIP/ }).count()) === 0)
++    check('single result is downloadable under its name', (await download(page, page.locator('.output-item .button'))).name === 'final-copy.png')
++    await page.context().close()
++  }
++
++  // ── 11. Responsive layout and accessibility, light and dark ───────
++  for (const scheme of ['light', 'dark']) {
++    for (const [viewName, viewport] of Object.entries(VIEWPORTS)) {
++      const tag = `${scheme}/${viewName}`
++      const page = await openTool(URL_MAIN, { viewport, colorScheme: scheme })
++      check(`[${tag}] empty state has no horizontal overflow`, (await overflow(page)) <= 0, `${await overflow(page)}px`)
++      await axe(page, `${tag} empty state`)
++      await addFiles(page, [png('a-rather-long-file-name-that-should-be-truncated-not-overflow-the-layout-at-all.png', 400, 300), png('b.png')])
++      check(`[${tag}] file list has no horizontal overflow`, (await overflow(page)) <= 0, `${await overflow(page)}px`)
++      const box = await page.locator('.run-button').boundingBox()
++      check(`[${tag}] run button is at least 44px tall`, box.height >= 44, String(box.height))
++      await axe(page, `${tag} with files`)
++      await runAndWait(page)
++      check(`[${tag}] results have no horizontal overflow`, (await overflow(page)) <= 0, `${await overflow(page)}px`)
++      await axe(page, `${tag} results`)
++      if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, `foundation-${tag.replace('/', '-')}.png`), fullPage: true })
++      check(`[${tag}] no console errors`, page.errors.length === 0, page.errors.join(' | '))
++      await page.context().close()
++    }
++  }
++  {
++    const page = await openTool(URL_MAIN, { viewport: { width: 320, height: 700 } })
++    await addFiles(page, [png('a.png')])
++    await runAndWait(page)
++    check('[320px] no horizontal overflow with results', (await overflow(page)) <= 0, `${await overflow(page)}px`)
++    await page.context().close()
++  }
++
++  // ── 12. Keyboard-only flow ────────────────────────────────────────
++  {
++    const page = await openTool()
++    await addFiles(page, [png('k.png')])
++    await page.evaluate(() => document.querySelector('.run-button').focus())
++    await page.keyboard.press('Enter')
++    await page.waitForSelector('.results:not([hidden])')
++    check('the run button works with Enter', (await page.locator('.output-item').count()) === 1)
++    const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.querySelector('.output-item .button').focus()).then(() => page.keyboard.press('Space'))])
++    check('download works with the keyboard', dl.suggestedFilename() === 'k-out.png')
++    await page.context().close()
++  }
++
++  await browser.close()
++  await site.close()
++  exitCode = report('Foundation tests')
++} catch (error) {
++  console.error(error)
++} finally {
++  await fixture?.cleanup()
++  if (scratch) await rm(scratch, { recursive: true, force: true })
++}
++process.exit(exitCode)
+diff --git a/tests/e2e/harness.mjs b/tests/e2e/harness.mjs
+index a586b7a..c7d1973 100644
+--- a/tests/e2e/harness.mjs
++++ b/tests/e2e/harness.mjs
+@@ -2,7 +2,10 @@
+ // Chrome launching, and a tiny pass/fail recorder.
+ 
+ import { createRequire } from 'node:module'
+-import { readFile, stat } from 'node:fs/promises'
++import { execFileSync } from 'node:child_process'
++import { cp, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
++import { tmpdir } from 'node:os'
++import { fileURLToPath } from 'node:url'
+ import http from 'node:http'
+ import path from 'node:path'
+ import { chromium } from 'playwright-core'
+@@ -101,3 +104,30 @@ export async function newPage(context) {
+   })
+   return page
+ }
++
++const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
++
++/**
++ * Builds a throwaway copy of the project in the OS temp folder and returns { dist, write, cleanup }.
++ * `prepare({ read, write, dir })` may change files in the COPY before the build (e.g. mark a tool
++ * available or add a test-only tool module). The working tree is never modified.
++ */
++export async function buildFixture(prepare, { siteUrl = 'https://example.test' } = {}) {
++  const dir = await mkdtemp(path.join(tmpdir(), 'nexaris-fixture-'))
++  for (const entry of ['build', 'src', 'public', 'index.html', 'package.json', 'site.config.js', 'vite.config.js']) {
++    await cp(path.join(repoRoot, entry), path.join(dir, entry), { recursive: true })
++  }
++  await symlink(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'junction')
++  const read = (file) => readFile(path.join(dir, file), 'utf8')
++  const write = async (file, content) => {
++    await mkdir(path.dirname(path.join(dir, file)), { recursive: true })
++    await writeFile(path.join(dir, file), content)
++  }
++  await prepare({ read, write, dir })
++  execFileSync(process.execPath, [path.join(dir, 'node_modules/vite/bin/vite.js'), 'build'], {
++    cwd: dir,
++    env: { ...process.env, SITE_URL: siteUrl },
++    stdio: 'pipe',
++  })
++  return { dist: path.join(dir, 'dist'), read, cleanup: () => rm(dir, { recursive: true, force: true }) }
++}
+diff --git a/tests/filenames.test.js b/tests/filenames.test.js
+new file mode 100644
+index 0000000..0a61b93
+--- /dev/null
++++ b/tests/filenames.test.js
+@@ -0,0 +1,34 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { splitName, sanitizeFilename, outputName, uniqueNames } from '../src/utils/filenames.js'
++
++test('splitName', () => {
++  assert.deepEqual(splitName('photo.final.png'), { base: 'photo.final', extension: 'png' })
++  assert.deepEqual(splitName('noext'), { base: 'noext', extension: '' })
++  assert.deepEqual(splitName('.hidden'), { base: '.hidden', extension: '' })
++  assert.deepEqual(splitName('C:\\dir\\a.txt'), { base: 'a', extension: 'txt' })
++})
++
++test('sanitizeFilename', () => {
++  assert.equal(sanitizeFilename('a/b\\c:d*e?.png'), 'c_d_e_.png')
++  assert.equal(sanitizeFilename('../../etc/passwd'), 'passwd')
++  assert.equal(sanitizeFilename('  ...name...  .png'), 'name.png')
++  assert.equal(sanitizeFilename('con.txt'), '_con.txt')
++  assert.equal(sanitizeFilename('', 'out'), 'out')
++  assert.equal(sanitizeFilename('???.png'), '___.png')
++  assert.equal(sanitizeFilename('héllo wörld 写真.png'), 'héllo wörld 写真.png')
++  assert.ok(sanitizeFilename('x'.repeat(300) + '.png').length <= 124)
++})
++
++test('outputName', () => {
++  assert.equal(outputName('holiday.png', { extension: 'webp' }), 'holiday.webp')
++  assert.equal(outputName('holiday.png', { extension: '.jpg', suffix: '-small' }), 'holiday-small.jpg')
++  assert.equal(outputName('holiday.png', { suffix: '-edited' }), 'holiday-edited.png')
++  assert.equal(outputName('report', { extension: 'pdf' }), 'report.pdf')
++  assert.equal(outputName('a.b.c.png', { extension: 'jpg' }), 'a.b.c.jpg')
++})
++
++test('uniqueNames is case-insensitive and keeps order', () => {
++  assert.deepEqual(uniqueNames(['a.png', 'a.png', 'A.png', 'b.png']), ['a.png', 'a (2).png', 'A (3).png', 'b.png'])
++  assert.deepEqual(uniqueNames(['x', 'x']), ['x', 'x (2)'])
++})
+diff --git a/tests/files.test.js b/tests/files.test.js
+new file mode 100644
+index 0000000..e78cdb2
+--- /dev/null
++++ b/tests/files.test.js
+@@ -0,0 +1,134 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {
++  validateFiles, checkFileContents, sniffBytes, isAcceptedType, acceptAttribute, describeAccept,
++  getExtension, isLargeFile, LARGE_FILE_BYTES,
++} from '../src/utils/files.js'
++
++const file = (name, bytes = [1, 2, 3], type = '', lastModified = 1) =>
++  new File([new Uint8Array(bytes)], name, { type, lastModified })
++const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]
++const images = { extensions: ['png', 'jpg'], mimeTypes: ['image/png', 'image/jpeg'], label: 'PNG or JPG images' }
++
++test('getExtension', () => {
++  assert.equal(getExtension('a.PNG'), 'png')
++  assert.equal(getExtension('a.tar.gz'), 'gz')
++  assert.equal(getExtension('.gitignore'), '')
++  assert.equal(getExtension('noext'), '')
++  assert.equal(getExtension('trailing.'), '')
++  assert.equal(getExtension('dir.v2/file'), '')
++})
++
++test('isAcceptedType: extension or MIME, wildcard, no rules', () => {
++  assert.equal(isAcceptedType(file('a.png'), images), true)
++  assert.equal(isAcceptedType(file('a.PNG'), images), true)
++  assert.equal(isAcceptedType(file('noext', [1], 'image/jpeg'), images), true)
++  assert.equal(isAcceptedType(file('a.txt', [1], 'text/plain'), images), false)
++  assert.equal(isAcceptedType(file('a.xyz', [1], 'image/webp'), { mimeTypes: ['image/*'] }), true)
++  assert.equal(isAcceptedType(file('a.xyz'), { mimeTypes: ['image/*'] }), false)
++  assert.equal(isAcceptedType(file('anything.bin')), true)
++  assert.equal(isAcceptedType(file('a.png'), { extensions: ['.PNG'] }), true)
++})
++
++test('acceptAttribute and describeAccept', () => {
++  assert.equal(acceptAttribute(images), '.png,.jpg,image/png,image/jpeg')
++  assert.equal(acceptAttribute({}), '')
++  assert.equal(describeAccept(images), 'PNG or JPG images')
++  assert.equal(describeAccept({ extensions: ['pdf', 'svg'] }), 'PDF, SVG')
++  assert.equal(describeAccept({}), 'any file')
++})
++
++test('validateFiles accepts valid files and has no default limits', () => {
++  const many = Array.from({ length: 500 }, (_, i) => file(`f${i}.png`))
++  const { accepted, rejected } = validateFiles(many, { accept: images })
++  assert.equal(accepted.length, 500)
++  assert.equal(rejected.length, 0)
++})
++
++test('validateFiles rejects empty, wrong type, too large', () => {
++  const { accepted, rejected } = validateFiles(
++    [file('empty.png', []), file('doc.txt'), file('big.png', new Array(2048).fill(1)), file('ok.png')],
++    { accept: images, maxFileSize: 1024 },
++  )
++  assert.deepEqual(accepted.map((f) => f.name), ['ok.png'])
++  assert.deepEqual(rejected.map((r) => r.kind), ['empty', 'type', 'size'])
++  assert.match(rejected[1].message, /PNG or JPG images/)
++  assert.match(rejected[2].message, /2 KB.*1 KB/)
++})
++
++test('validateFiles detects duplicates against existing files and within the batch', () => {
++  const a = file('a.png')
++  const { accepted, rejected } = validateFiles([file('a.png'), file('b.png'), file('b.png')], { accept: images }, [a])
++  assert.deepEqual(accepted.map((f) => f.name), ['b.png'])
++  assert.deepEqual(rejected.map((r) => r.kind), ['duplicate', 'duplicate'])
++  // same name but different content size is not a duplicate
++  assert.equal(validateFiles([file('a.png', [1, 2])], { accept: images }, [a]).accepted.length, 1)
++})
++
++test('validateFiles enforces maxFiles including existing files', () => {
++  const existing = [file('a.png', [1], '', 1)]
++  const { accepted, rejected } = validateFiles(
++    [file('b.png'), file('c.png'), file('d.png')], { accept: images, maxFiles: 3 }, existing,
++  )
++  assert.equal(accepted.length, 2)
++  assert.equal(rejected.length, 1)
++  assert.equal(rejected[0].kind, 'count')
++})
++
++test('validateFiles single-file mode takes the first file and replaces existing', () => {
++  const existing = [file('old.png')]
++  const { accepted, rejected } = validateFiles([file('a.png'), file('b.png')], { accept: images, multiple: false }, existing)
++  assert.deepEqual(accepted.map((f) => f.name), ['a.png'])
++  assert.deepEqual(rejected.map((r) => r.kind), ['count'])
++  // re-adding the same file in single mode is not a duplicate of the one being replaced
++  assert.equal(validateFiles([existing[0]], { accept: images, multiple: false }, existing).accepted.length, 1)
++})
++
++test('isLargeFile uses the 100 MB threshold', () => {
++  assert.equal(isLargeFile({ size: LARGE_FILE_BYTES - 1 }), false)
++  assert.equal(isLargeFile({ size: LARGE_FILE_BYTES }), true)
++})
++
++test('sniffBytes recognises common formats', () => {
++  const b = (...v) => Uint8Array.from(v)
++  const text = (s) => new TextEncoder().encode(s)
++  assert.equal(sniffBytes(Uint8Array.from(PNG)), 'png')
++  assert.equal(sniffBytes(b(0xff, 0xd8, 0xff, 0xe0)), 'jpeg')
++  assert.equal(sniffBytes(text('GIF89a....')), 'gif')
++  assert.equal(sniffBytes(text('RIFF\0\0\0\0WEBPVP8 ')), 'webp')
++  assert.equal(sniffBytes(text('RIFF\0\0\0\0WAVEfmt ')), 'wav')
++  assert.equal(sniffBytes(text('RIFF\0\0\0\0AVI LIST')), null)
++  assert.equal(sniffBytes(text('OggS\0')), 'ogg')
++  assert.equal(sniffBytes(text('fLaC\0')), 'flac')
++  assert.equal(sniffBytes(text('ID3\x03\0')), 'mp3')
++  assert.equal(sniffBytes(b(0xff, 0xfb, 0x90, 0x00)), 'mp3')
++  assert.equal(sniffBytes(b(0xff, 0xf1, 0x50, 0x80)), null) // AAC ADTS, not identified
++  assert.equal(sniffBytes(text('\0\0\0\x18ftypisom')), 'mp4')
++  assert.equal(sniffBytes(text('\0\0\0\x18ftypheic')), null)
++  assert.equal(sniffBytes(Uint8Array.from([0x42, 0x4d, 1, 2, 3, 4, 0, 0, 0, 0])), 'bmp')
++  assert.equal(sniffBytes(text('junk\n%PDF-1.7\n')), 'pdf')
++  assert.equal(sniffBytes(text('\uFEFF<?xml version="1.0"?><svg xmlns="x"></svg>')), 'svg')
++  assert.equal(sniffBytes(text('hello world')), null)
++})
++
++test('checkFileContents rejects a PDF renamed to .png but allows unknown content', async () => {
++  const fake = file('fake.png', Array.from(new TextEncoder().encode('%PDF-1.4 stuff')))
++  const real = file('real.png', PNG)
++  const unknown = file('odd.png', [9, 9, 9, 9])
++  const { accepted, rejected } = await checkFileContents([fake, real, unknown], images)
++  assert.deepEqual(accepted.map((f) => f.name), ['real.png', 'odd.png'])
++  assert.equal(rejected[0].kind, 'content')
++  assert.match(rejected[0].message, /PDF/)
++})
++
++test('checkFileContents skips when no identifiable types are accepted', async () => {
++  const f = file('a.xyz', Array.from(new TextEncoder().encode('%PDF-1.4')))
++  const { accepted } = await checkFileContents([f], { extensions: ['xyz'] })
++  assert.equal(accepted.length, 1)
++  assert.equal((await checkFileContents([f], {})).accepted.length, 1)
++})
++
++test('checkFileContents accepts jpg files with .jpeg/.jpg naming', async () => {
++  const jpeg = file('p.jpg', [0xff, 0xd8, 0xff, 0xe0, 0, 0])
++  assert.equal((await checkFileContents([jpeg], images)).accepted.length, 1)
++})
+diff --git a/tests/format.test.js b/tests/format.test.js
+new file mode 100644
+index 0000000..5e5f5a4
+--- /dev/null
++++ b/tests/format.test.js
+@@ -0,0 +1,27 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { formatBytes, describeSizeChange, pluralise } from '../src/utils/format.js'
++
++test('formatBytes', () => {
++  assert.equal(formatBytes(0), '0 B')
++  assert.equal(formatBytes(1023), '1023 B')
++  assert.equal(formatBytes(1536), '1.5 KB')
++  assert.equal(formatBytes(10 * 1024), '10 KB')
++  assert.equal(formatBytes(5 * 1024 * 1024), '5 MB')
++  assert.equal(formatBytes(1024 ** 3 * 2.5), '2.5 GB')
++  assert.equal(formatBytes(-1), '—')
++  assert.equal(formatBytes(NaN), '—')
++})
++
++test('describeSizeChange', () => {
++  assert.equal(describeSizeChange(1000, 250), '75% smaller')
++  assert.equal(describeSizeChange(1000, 1120), '12% larger')
++  assert.equal(describeSizeChange(1000, 1001), 'about the same size')
++  assert.equal(describeSizeChange(0, 10), '')
++})
++
++test('pluralise', () => {
++  assert.equal(pluralise(1, 'file'), '1 file')
++  assert.equal(pluralise(0, 'file'), '0 files')
++  assert.equal(pluralise(3, 'file'), '3 files')
++})
+diff --git a/tests/helpers/png.js b/tests/helpers/png.js
+new file mode 100644
+index 0000000..cad2585
+--- /dev/null
++++ b/tests/helpers/png.js
+@@ -0,0 +1,39 @@
++// Tests-only: builds a valid solid-colour PNG, and reads a PNG's size.
++import { deflateSync } from 'node:zlib'
++
++const TABLE = Array.from({ length: 256 }, (_, n) => {
++  let c = n
++  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
++  return c >>> 0
++})
++const crc = (buffer) => {
++  let c = 0xffffffff
++  for (const byte of buffer) c = TABLE[(c ^ byte) & 0xff] ^ (c >>> 8)
++  return (c ^ 0xffffffff) >>> 0
++}
++function chunk(type, data) {
++  const out = Buffer.alloc(12 + data.length)
++  out.writeUInt32BE(data.length, 0)
++  out.write(type, 4, 'ascii')
++  data.copy(out, 8)
++  out.writeUInt32BE(crc(out.subarray(4, 8 + data.length)), 8 + data.length)
++  return out
++}
++
++export function makePng(width, height, [r, g, b] = [14, 116, 144]) {
++  const header = Buffer.alloc(13)
++  header.writeUInt32BE(width, 0)
++  header.writeUInt32BE(height, 4)
++  header[8] = 8 // bit depth
++  header[9] = 2 // RGB
++  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => [r, g, b]).flat())])
++  const raw = Buffer.concat(Array.from({ length: height }, () => row))
++  return Buffer.concat([
++    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
++    chunk('IHDR', header),
++    chunk('IDAT', deflateSync(raw)),
++    chunk('IEND', Buffer.alloc(0)),
++  ])
++}
++
++export const pngSize = (buffer) => ({ width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) })
+diff --git a/tests/helpers/zip-reader.js b/tests/helpers/zip-reader.js
+new file mode 100644
+index 0000000..08a1375
+--- /dev/null
++++ b/tests/helpers/zip-reader.js
+@@ -0,0 +1,29 @@
++// Tests-only ZIP reader: parses the central directory and returns entries (store method only).
++export async function readZip(blob) {
++  const bytes = new Uint8Array(await blob.arrayBuffer())
++  const view = new DataView(bytes.buffer)
++  let eocd = -1
++  for (let i = bytes.length - 22; i >= 0; i--) {
++    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break }
++  }
++  if (eocd < 0) throw new Error('no end of central directory')
++  const count = view.getUint16(eocd + 10, true)
++  let pos = view.getUint32(eocd + 16, true)
++  const entries = []
++  for (let n = 0; n < count; n++) {
++    if (view.getUint32(pos, true) !== 0x02014b50) throw new Error('bad central header')
++    const flags = view.getUint16(pos + 8, true)
++    const method = view.getUint16(pos + 10, true)
++    const crc = view.getUint32(pos + 16, true)
++    const size = view.getUint32(pos + 24, true)
++    const nameLength = view.getUint16(pos + 28, true)
++    const offset = view.getUint32(pos + 42, true)
++    const name = new TextDecoder().decode(bytes.subarray(pos + 46, pos + 46 + nameLength))
++    const localNameLength = view.getUint16(offset + 26, true)
++    const localExtra = view.getUint16(offset + 28, true)
++    const start = offset + 30 + localNameLength + localExtra
++    entries.push({ name, flags, method, crc, size, data: bytes.slice(start, start + size) })
++    pos += 46 + nameLength + view.getUint16(pos + 30, true) + view.getUint16(pos + 32, true)
++  }
++  return entries
++}
+diff --git a/tests/icons.test.js b/tests/icons.test.js
+new file mode 100644
+index 0000000..dcc33e4
+--- /dev/null
++++ b/tests/icons.test.js
+@@ -0,0 +1,23 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { readdirSync, readFileSync, statSync } from 'node:fs'
++import path from 'node:path'
++import { ICON_NAMES } from '../src/components/icons.js'
++import { CATEGORIES, TOOLS } from '../src/tools/registry.js'
++
++function sourceFiles(dir) {
++  return readdirSync(dir).flatMap((name) => {
++    const full = path.join(dir, name)
++    return statSync(full).isDirectory() ? sourceFiles(full) : full.endsWith('.js') ? [full] : []
++  })
++}
++
++test('every icon referenced in the source or the registry is registered', () => {
++  const known = new Set(ICON_NAMES)
++  const used = new Set([...TOOLS.map((t) => t.icon), ...CATEGORIES.map((c) => c.icon)])
++  for (const file of sourceFiles('src')) {
++    for (const match of readFileSync(file, 'utf8').matchAll(/\bicon\(\s*'([A-Za-z0-9]+)'/g)) used.add(match[1])
++  }
++  const missing = [...used].filter((name) => !known.has(name))
++  assert.deepEqual(missing, [])
++})
+diff --git a/tests/job.test.js b/tests/job.test.js
+new file mode 100644
+index 0000000..02e7186
+--- /dev/null
++++ b/tests/job.test.js
+@@ -0,0 +1,132 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { createJob } from '../src/utils/job.js'
++import { ToolError, GENERIC_ERROR_MESSAGE, throwIfAborted, describeError, isAbortError } from '../src/utils/errors.js'
++import { processEach, normaliseResult } from '../src/utils/process.js'
++
++const tick = () => new Promise((r) => setTimeout(r, 0))
++
++test('job succeeds and reports progress clamped, null when unknown', async () => {
++  const job = createJob()
++  const seen = []
++  job.subscribe((s) => seen.push([s.state, s.progress]))
++  const result = await job.run(async ({ onProgress }) => {
++    onProgress(0.5); onProgress(5); onProgress(-1); onProgress(null); onProgress(NaN)
++    return 'done'
++  })
++  assert.deepEqual(result, { status: 'succeeded', value: 'done' })
++  assert.deepEqual(seen.map((s) => s[1]), [null, 0.5, 1, 0, null, null, 1])
++  assert.equal(job.snapshot.state, 'succeeded')
++})
++
++test('job reports ToolError messages but hides unexpected errors', async () => {
++  const job = createJob()
++  assert.deepEqual(await job.run(() => { throw new ToolError('Password protected.') }), { status: 'failed', message: 'Password protected.' })
++  job.reset()
++  const r = await job.run(() => { throw new TypeError('secret internals') })
++  assert.equal(r.message, GENERIC_ERROR_MESSAGE)
++  assert.equal(job.snapshot.state, 'failed')
++})
++
++test('job ignores a second run while running', async () => {
++  const job = createJob()
++  let release
++  const first = job.run(() => new Promise((r) => { release = r }))
++  assert.deepEqual(await job.run(() => 'x'), { status: 'ignored' })
++  release('v')
++  assert.equal((await first).status, 'succeeded')
++})
++
++test('cancel aborts the signal, updates state immediately and drops late results', async () => {
++  const job = createJob()
++  let signal
++  const running = job.run(({ signal: s }) => { signal = s; return new Promise((r) => setTimeout(() => r('late'), 20)) })
++  await tick()
++  assert.equal(job.cancel(), true)
++  assert.equal(job.snapshot.state, 'cancelled')
++  assert.equal(signal.aborted, true)
++  assert.deepEqual(await running, { status: 'cancelled' })
++  assert.equal(job.snapshot.state, 'cancelled')
++  assert.equal(job.cancel(), false)
++})
++
++test('a new run after cancel is not affected by the old one', async () => {
++  const job = createJob()
++  const old = job.run(() => new Promise((r) => setTimeout(() => r('old'), 30)))
++  await tick()
++  job.cancel()
++  const fresh = await job.run(async () => 'new')
++  assert.deepEqual(fresh, { status: 'succeeded', value: 'new' })
++  assert.deepEqual(await old, { status: 'cancelled' })
++  assert.equal(job.snapshot.state, 'succeeded')
++})
++
++test('abort errors from the task count as cancelled', async () => {
++  const job = createJob()
++  const r = await job.run(({ signal }) => { signal.dispatchEvent?.(new Event('x')); throw new DOMException('x', 'AbortError') })
++  assert.deepEqual(r, { status: 'cancelled' })
++})
++
++test('reset returns to idle but not while running', async () => {
++  const job = createJob()
++  await job.run(() => 1)
++  job.reset()
++  assert.equal(job.snapshot.state, 'idle')
++  let release
++  const p = job.run(() => new Promise((r) => { release = r }))
++  job.reset()
++  assert.equal(job.snapshot.state, 'running')
++  release(); await p
++})
++
++test('subscribe returns an unsubscribe function', async () => {
++  const job = createJob()
++  let n = 0
++  const off = job.subscribe(() => n++)
++  await job.run(() => 1)
++  const after = n
++  off(); job.reset()
++  assert.equal(n, after)
++})
++
++test('error helpers', () => {
++  const controller = new AbortController()
++  assert.doesNotThrow(() => throwIfAborted(controller.signal))
++  assert.doesNotThrow(() => throwIfAborted(undefined))
++  controller.abort()
++  assert.throws(() => throwIfAborted(controller.signal), (e) => isAbortError(e))
++  assert.equal(describeError(new ToolError('x')), 'x')
++  assert.equal(describeError(new Error('x')), GENERIC_ERROR_MESSAGE)
++})
++
++test('processEach isolates failures, flattens arrays, reports progress', async () => {
++  const files = [{ name: 'a' }, { name: 'bad' }, { name: 'c' }]
++  const progress = []
++  const { outputs, failures } = await processEach(files, (f) => {
++    if (f.name === 'bad') throw new ToolError('Broken file.')
++    return f.name === 'c' ? [{ name: 'c1' }, { name: 'c2' }] : { name: f.name }
++  }, { onProgress: (p) => progress.push(p) })
++  assert.deepEqual(outputs.map((o) => o.name), ['a', 'c1', 'c2'])
++  assert.equal(outputs[1].source, files[2])
++  assert.deepEqual(failures.map((f) => [f.file.name, f.message]), [['bad', 'Broken file.']])
++  assert.equal(progress.at(-1), 1)
++  assert.ok(progress.every((p, i) => i === 0 || p >= progress[i - 1]))
++})
++
++test('processEach propagates cancellation', async () => {
++  const controller = new AbortController()
++  await assert.rejects(
++    processEach([{ name: 'a' }, { name: 'b' }], (f) => { controller.abort(); return { name: f.name } }, { signal: controller.signal }),
++    (e) => isAbortError(e),
++  )
++  await assert.rejects(
++    processEach([{ name: 'a' }], () => { throw new DOMException('x', 'AbortError') }),
++    (e) => isAbortError(e),
++  )
++})
++
++test('normaliseResult', () => {
++  assert.deepEqual(normaliseResult([{ name: 'a' }]), { outputs: [{ name: 'a' }], failures: [] })
++  assert.deepEqual(normaliseResult({ outputs: [1] }), { outputs: [1], failures: [] })
++  assert.deepEqual(normaliseResult(undefined), { outputs: [], failures: [] })
++})
+diff --git a/tests/png.test.js b/tests/png.test.js
+new file mode 100644
+index 0000000..14e5d61
+--- /dev/null
++++ b/tests/png.test.js
+@@ -0,0 +1,10 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { makePng, pngSize } from './helpers/png.js'
++import { sniffBytes } from '../src/utils/files.js'
++
++test('test PNG helper produces a PNG that sniffs as png and reports its size', () => {
++  const png = makePng(40, 20)
++  assert.equal(sniffBytes(new Uint8Array(png)), 'png')
++  assert.deepEqual(pngSize(png), { width: 40, height: 20 })
++})
+diff --git a/tests/registry.test.js b/tests/registry.test.js
+index 4b2cfb7..34db813 100644
+--- a/tests/registry.test.js
++++ b/tests/registry.test.js
+@@ -1,6 +1,6 @@
+ import test from 'node:test'
+ import assert from 'node:assert/strict'
+-import { CATEGORIES, TOOLS, isAvailable } from '../src/tools/registry.js'
++import { CATEGORIES, TOOLS, getTool, isAvailable } from '../src/tools/registry.js'
+ import { SITE_NAME, getPages, resolvePage } from '../src/site.js'
+ 
+ test('registry has the 15 MVP tools with unique ids', () => {
+@@ -50,3 +50,13 @@ test('the homepage heading names the site, so the static fallback and the app ag
+   assert.ok(home.heading.startsWith(`${SITE_NAME}:`))
+   assert.ok(home.title.includes(SITE_NAME))
+ })
++
++test('available tools provide help steps, and tool pages carry them for the static HTML', () => {
++  for (const tool of TOOLS.filter(isAvailable)) {
++    assert.ok(Array.isArray(tool.help?.steps) && tool.help.steps.length > 0, `${tool.id}: missing help.steps`)
++  }
++  for (const page of getPages().filter((entry) => entry.kind === 'tool')) {
++    assert.equal(page.navId, getTool(page.toolId).category)
++    assert.ok(page.help.steps.length > 0)
++  }
++})
+diff --git a/tests/tool-loader.test.js b/tests/tool-loader.test.js
+new file mode 100644
+index 0000000..e7ce06d
+--- /dev/null
++++ b/tests/tool-loader.test.js
+@@ -0,0 +1,14 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { toolModulePath, findToolLoader } from '../src/tools/loader.js'
++
++test('tool module path follows category/id convention', () => {
++  assert.equal(toolModulePath({ category: 'edit', id: 'image-compressor' }), './edit/image-compressor.js')
++})
++
++test('findToolLoader returns the loader or null', () => {
++  const loader = () => Promise.resolve({})
++  const modules = { './edit/image-compressor.js': loader }
++  assert.equal(findToolLoader({ category: 'edit', id: 'image-compressor' }, modules), loader)
++  assert.equal(findToolLoader({ category: 'edit', id: 'missing' }, modules), null)
++})
+diff --git a/tests/zip.test.js b/tests/zip.test.js
+new file mode 100644
+index 0000000..5bd630d
+--- /dev/null
++++ b/tests/zip.test.js
+@@ -0,0 +1,54 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import { execFileSync } from 'node:child_process'
++import { mkdtempSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { createZip, crc32 } from '../src/utils/zip.js'
++import { readZip } from './helpers/zip-reader.js'
++
++test('crc32 matches the known check value', async () => {
++  assert.equal(await crc32(new Blob(['123456789'])), 0xcbf43926)
++  assert.equal(await crc32(new Blob([])), 0)
++})
++
++test('createZip round-trips entries, unique names, UTF-8 names', async () => {
++  const entries = [
++    { name: 'a.txt', blob: new Blob(['hello']) },
++    { name: 'a.txt', blob: new Blob(['again']) },
++    { name: 'écran 写真.bin', blob: new Blob([new Uint8Array([0, 255, 1, 254])]) },
++    { name: 'empty.txt', blob: new Blob([]) },
++  ]
++  const zip = await createZip(entries)
++  assert.equal(zip.type, 'application/zip')
++  const read = await readZip(zip)
++  assert.deepEqual(read.map((e) => e.name), ['a.txt', 'a (2).txt', 'écran 写真.bin', 'empty.txt'])
++  assert.equal(new TextDecoder().decode(read[0].data), 'hello')
++  assert.equal(new TextDecoder().decode(read[1].data), 'again')
++  assert.deepEqual([...read[2].data], [0, 255, 1, 254])
++  for (const e of read) {
++    assert.equal(e.method, 0)
++    assert.equal(e.flags & 0x0800, 0x0800)
++    assert.equal(e.size, e.data.length)
++    assert.equal(e.crc, await crc32(new Blob([e.data])))
++  }
++})
++
++test('createZip output is a valid archive for the system unzip tool', async (t) => {
++  let hasUnzip = true
++  try { execFileSync('unzip', ['-v'], { stdio: 'ignore' }) } catch { hasUnzip = false }
++  if (!hasUnzip) return t.skip('unzip not installed')
++  const zip = await createZip([
++    { name: 'one.txt', blob: new Blob(['one']) },
++    { name: 'two.bin', blob: new Blob([new Uint8Array(100000).fill(7)]) },
++  ])
++  const dir = mkdtempSync(join(tmpdir(), 'zip-'))
++  const path = join(dir, 'out.zip')
++  writeFileSync(path, Buffer.from(await zip.arrayBuffer()))
++  const out = execFileSync('unzip', ['-t', path]).toString()
++  assert.match(out, /No errors detected/)
++})
++
++test('createZip with no entries is a valid empty archive', async () => {
++  assert.deepEqual(await readZip(await createZip([])), [])
++})
+-- 
+2.43.0
+
