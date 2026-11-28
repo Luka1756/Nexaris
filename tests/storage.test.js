@@ -23,11 +23,11 @@ test('favourites toggle on and off and persist', () => {
 })
 
 test('corrupt or wrongly shaped stored data is ignored', () => {
-  store.set('nexora:favourites', '{not json')
+  store.set('nexaris:favourites', '{not json')
   assert.deepEqual(storage.getFavourites(), [])
-  store.set('nexora:favourites', '{"a":1}')
+  store.set('nexaris:favourites', '{"a":1}')
   assert.deepEqual(storage.getFavourites(), [])
-  store.set('nexora:favourites', '["ok", 5, null, "ok", "also"]')
+  store.set('nexaris:favourites', '["ok", 5, null, "ok", "also"]')
   assert.deepEqual(storage.getFavourites(), ['ok', 'also'])
 })
 

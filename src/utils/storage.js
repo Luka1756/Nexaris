@@ -2,11 +2,11 @@
 // Nothing here is sent anywhere. Stored data is validated on every read, and every
 // access is wrapped so private modes or blocked storage degrade to "nothing saved".
 
-const FAVOURITES_KEY = 'nexora:favourites'
-const RECENTS_KEY = 'nexora:recents'
+const FAVOURITES_KEY = 'nexaris:favourites'
+const RECENTS_KEY = 'nexaris:recents'
 const MAX_RECENTS = 6
 
-export const CHANGE_EVENT = 'nexora:storage-change'
+export const CHANGE_EVENT = 'nexaris:storage-change'
 
 function readIds(key) {
   try {

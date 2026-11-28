@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { createRecorder, VIEWPORTS, launchBrowser, newPage, serveStatic } from './harness.mjs'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const copy = await mkdtemp(path.join(tmpdir(), 'nexora-fixture-'))
+const copy = await mkdtemp(path.join(tmpdir(), 'nexaris-fixture-'))
 const { check, report } = createRecorder()
 let exitCode = 1
 
@@ -39,7 +39,7 @@ try {
   const dist = path.join(copy, 'dist')
   const toolHtml = await readFile(path.join(dist, 'tools/image-converter/index.html'), 'utf8')
   const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8')
-  check('tool page is generated', toolHtml.includes('<title>Image Converter – Nexora</title>'))
+  check('tool page is generated', toolHtml.includes('<title>Image Converter – Nexaris</title>'))
   check('tool page has its own canonical', toolHtml.includes('<link rel="canonical" href="https://example.test/tools/image-converter/" />'))
   check('sitemap lists the tool page', sitemap.includes('<loc>https://example.test/tools/image-converter/</loc>'))
   check('sitemap still excludes favourites and 404', !sitemap.includes('favourites') && !sitemap.includes('404'))
@@ -56,13 +56,13 @@ try {
   check('no Recently used section before any use', !(await page.locator('#recent-heading').isVisible()))
 
   // Recents only ever show tools that exist and are available.
-  await page.evaluate(() => localStorage.setItem('nexora:recents', JSON.stringify(['pdf-merger', 'ghost', 'image-converter'])))
+  await page.evaluate(() => localStorage.setItem('nexaris:recents', JSON.stringify(['pdf-merger', 'ghost', 'image-converter'])))
   await page.reload()
   await page.waitForSelector('#popular .tool-card')
   check('Recently used appears once a tool was used', await page.locator('#recent-heading').isVisible())
   const recent = await page.locator('section[aria-labelledby=recent-heading] .tool-card-title').allTextContents()
   check('only available tools are listed there', JSON.stringify(recent) === '["Image Converter"]', recent.join(','))
-  await page.evaluate(() => localStorage.removeItem('nexora:recents'))
+  await page.evaluate(() => localStorage.removeItem('nexaris:recents'))
   await page.reload()
   await page.waitForSelector('#popular .tool-card')
   check('Recently used hides again when empty', !(await page.locator('#recent-heading').isVisible()))

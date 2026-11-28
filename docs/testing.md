@@ -30,7 +30,7 @@ Both use a small static server (`tests/e2e/harness.mjs`) that behaves like produ
 ### What `run.mjs` covers
 
 - Every page (`/`, `/convert/`, `/edit/`, `/create/`, `/favourites/`) at 375, 768 and 1280 px, in light and dark mode: HTTP 200, exactly one `h1`, no horizontal overflow, no console errors, correct title, and zero axe-core accessibility violations.
-- Homepage heading: accessible name is "Nexora: Create. Convert. Simplify."; the visible text is the tagline.
+- Homepage heading: accessible name is "Nexaris: Create. Convert. Simplify."; the visible text is the tagline.
 - Navigation on desktop and mobile, the mobile menu (open, Escape, focus return), and unknown URLs returning a real 404 page.
 - Search: combobox semantics, ranking, arrow keys, Enter, Escape, outside click, the `/` shortcut, no-match message, hostile input staying inert, and a visible "Coming soon" badge on unfinished results.
 - Favourites: toggling by mouse and keyboard, persistence, order, cross-tab updates, empty state, focus after removal, corrupt or unknown stored data, and visible "Coming soon" status on favourited unfinished tools.

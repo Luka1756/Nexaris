@@ -1,4 +1,4 @@
-// Only the icons Nexora uses are imported, so the bundle stays small.
+// Only the icons Nexaris uses are imported, so the bundle stays small.
 // Tool and category icons are referenced by name from the registry.
 
 import {

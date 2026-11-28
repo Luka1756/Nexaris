@@ -1,8 +1,8 @@
-# Nexora
+# Nexaris
 
 **Create. Convert. Simplify.**
 
-Nexora is a browser-first collection of tools for converting, editing and creating images, PDFs, audio and more. Tools run locally in the browser; there is no backend.
+Nexaris is a browser-first collection of tools for converting, editing and creating images, PDFs, audio and more. Tools run locally in the browser; there is no backend.
 
 Stack: Vite, vanilla JavaScript, HTML5, CSS3. Icons from [Lucide](https://lucide.dev).
 
