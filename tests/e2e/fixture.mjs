@@ -4,39 +4,36 @@
 // It builds a throwaway copy of the project in the OS temp folder with one tool marked
 // available. Your working tree and registry are never modified.
 
-import { execFileSync } from 'node:child_process'
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createRecorder, VIEWPORTS, launchBrowser, newPage, serveStatic } from './harness.mjs'
+import { buildFixture, createRecorder, VIEWPORTS, launchBrowser, newPage, serveStatic } from './harness.mjs'
 
-const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const copy = await mkdtemp(path.join(tmpdir(), 'nexaris-fixture-'))
 const { check, report } = createRecorder()
 let exitCode = 1
+let fixture
 
 try {
-  for (const entry of ['build', 'src', 'public', 'index.html', 'package.json', 'site.config.js', 'vite.config.js']) {
-    await cp(path.join(repo, entry), path.join(copy, entry), { recursive: true })
-  }
-  await symlink(path.join(repo, 'node_modules'), path.join(copy, 'node_modules'), 'junction')
-
-  const registryPath = path.join(copy, 'src/tools/registry.js')
-  const registry = await readFile(registryPath, 'utf8')
-  const start = registry.indexOf("id: 'image-converter'")
-  const flagAt = registry.indexOf("status: 'coming-soon'", start)
-  if (start < 0 || flagAt < 0) throw new Error('fixture: could not find image-converter in the registry')
-  const flag = "status: 'coming-soon'"
-  await writeFile(registryPath, registry.slice(0, flagAt) + "status: 'available'" + registry.slice(flagAt + flag.length))
-
-  execFileSync(process.execPath, [path.join(copy, 'node_modules/vite/bin/vite.js'), 'build'], {
-    cwd: copy,
-    env: { ...process.env, SITE_URL: 'https://example.test' },
-    stdio: 'pipe',
+  fixture = await buildFixture(async ({ read, write }) => {
+    const registry = await read('src/tools/registry.js')
+    const start = registry.indexOf("id: 'image-converter'")
+    const flagAt = registry.indexOf("status: 'coming-soon'", start)
+    if (start < 0 || flagAt < 0) throw new Error('fixture: could not find image-converter in the registry')
+    const flag = "status: 'coming-soon'"
+    await write(
+      'src/tools/registry.js',
+      registry.slice(0, flagAt) +
+        "status: 'available', help: { steps: ['Add an image.', 'Pick a format.', 'Download the result.'], faq: [{ q: 'Is it free?', a: 'Yes.' }] }" +
+        registry.slice(flagAt + flag.length),
+    )
+    // A minimal tool module so the page has a workspace.
+    await write(
+      'src/tools/convert/image-converter.js',
+      "import { createFileWorkflow } from '../../components/tool/file-workflow.js'\n" +
+        "export default createFileWorkflow({ accept: { extensions: ['png'], label: 'PNG images' }, runLabel: 'Go', process: async () => [] })\n",
+    )
   })
 
-  const dist = path.join(copy, 'dist')
+  const dist = fixture.dist
   const toolHtml = await readFile(path.join(dist, 'tools/image-converter/index.html'), 'utf8')
   const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8')
   check('tool page is generated', toolHtml.includes('<title>Image Converter – Nexaris</title>'))
@@ -80,6 +77,6 @@ try {
 } catch (error) {
   console.error(error)
 } finally {
-  await rm(copy, { recursive: true, force: true })
+  await fixture?.cleanup()
 }
 process.exit(exitCode)

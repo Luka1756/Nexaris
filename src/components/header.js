@@ -18,7 +18,7 @@ export function createHeader(page) {
         h(
           'li',
           {},
-          h('a', { href: item.path, 'aria-current': item.id === page.id ? 'page' : null }, item.label),
+          h('a', { href: item.path, 'aria-current': item.id === page.id ? 'page' : item.id === page.navId ? 'true' : null }, item.label),
         ),
       ),
     ),

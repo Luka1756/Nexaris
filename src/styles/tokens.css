@@ -17,6 +17,14 @@
   --accent-soft: #ecfeff;
   --on-accent: #ffffff;
 
+  /* Status colours. Text on --surface/--bg meets WCAG AA in both themes. */
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --success: #067647;
+  --success-soft: #ecfdf3;
+  --warning: #8a4b08;
+  --warning-soft: #fffaeb;
+
   --radius: 8px;
   --radius-sm: 6px;
 
@@ -45,6 +53,13 @@
     --accent-hover: #67e8f9;
     --accent-soft: rgba(34, 211, 238, 0.1);
     --on-accent: #042f3a;
+
+    --danger: #ff8a80;
+    --danger-soft: rgba(255, 138, 128, 0.1);
+    --success: #4ade80;
+    --success-soft: rgba(74, 222, 128, 0.1);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.1);
   }
 }
 

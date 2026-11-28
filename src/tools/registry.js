@@ -10,6 +10,12 @@
 //   'coming-soon'  - listed, but not built yet; shown as such and never linked
 //
 // Flip a tool to 'available' only in the same change that adds its implementation.
+// An available tool must also provide:
+//   help:    { steps: ['Add your files.', ...], faq?: [{ q, a }], notes?: ['...'] }
+//            shown under the tool and in the static HTML. At least one step is required.
+//   privacy: optional replacement for the default "processed in your browser" note. Set it if a
+//            tool ever sends data anywhere, and say exactly what is sent and why.
+// The tool itself lives in src/tools/<category>/<id>.js (see docs/tool-foundation.md).
 
 export const CATEGORIES = [
   {

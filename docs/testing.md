@@ -14,12 +14,14 @@ Runs `tests/*.test.js` with Node's built-in runner (no extra dependencies): regi
 npm run test:e2e
 ```
 
-This builds the site, then runs two scripts in headless Chrome against `dist/`:
+This builds the site, then runs three scripts in headless Chrome against `dist/`:
 
 - `tests/e2e/run.mjs` checks the real site as built.
 - `tests/e2e/fixture.mjs` builds a throwaway copy in the OS temp folder with one tool marked available, to test what is invisible while every tool is "coming soon" (tool-page generation, canonical and sitemap output, links, "Recently used"). Your working tree is never modified.
 
-Both use a small static server (`tests/e2e/harness.mjs`) that behaves like production hosting: directory index files, trailing-slash redirects, and a real 404 status with `404.html`.
+- `tests/e2e/foundation.mjs` builds a throwaway copy with two test-only tools added and drives the real tool page and file workflow (see below). The test tools never exist in the real site.
+
+All use a small static server (`tests/e2e/harness.mjs`) that behaves like production hosting: directory index files, trailing-slash redirects, and a real 404 status with `404.html`.
 
 ### Requirements
 
@@ -37,18 +39,19 @@ Both use a small static server (`tests/e2e/harness.mjs`) that behaves like produ
 - Keyboard: skip link, and a visible focus indicator on every tab stop.
 - A 320 px wide screen with reduced motion.
 
+### What `foundation.mjs` covers
+
+Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite, help, FAQ); drop zone (browse, synthetic drag and drop, drop outside the zone, keyboard file picker); validation messages (type, empty, size, content, duplicate, count, single-file replace); settings (conditional fields, inline errors, blocked run); run, results, individual downloads (name and bytes), ZIP download (read back and checked with `unzip -t`), before/after slider by keyboard, previews, partial and total failures, generic error text, progress, cancel, locked controls, double-run guard, stale results, recents recorded only on success, reorder, confirm dialog, large-file note, responsive layout at 320/375/768/1280 px and axe in light and dark.
+
 ### Baseline
 
-Recorded 2026-11-16 on Chrome 153, Node 22, for the Phase 1 branch:
+Recorded 2026-11-28 on Chrome 153, Node 22, for the shared tool foundation branch:
 
 | Suite | Result |
 |---|---|
-| Unit tests | 19 passed, 0 failed |
-| Browser tests (`run.mjs`) | 279 passed, 0 failed |
+| Unit tests | 60 passed, 0 failed |
+| Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
+| Foundation tests (`foundation.mjs`) | 173 passed, 0 failed |
 
 Exact counts will change as pages and tools are added; what matters is that the failure count stays at zero.
-
-### When a test fails
-
-Failures print as `FAIL <page/viewport> <check> -> <detail>`. Run `SHOTS_DIR=./shots npm run test:e2e` to see the pages. Playwright refuses to click elements marked `aria-disabled`; the tests use `click({ force: true })` where a real user can still click them.
