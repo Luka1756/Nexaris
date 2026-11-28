@@ -23,7 +23,7 @@ const shotsDir = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : '
 if (shotsDir) await mkdir(shotsDir, { recursive: true })
 
 const ROUTES = ['/', '/convert/', '/edit/', '/create/', '/favourites/']
-const HOME_HEADING = 'Nexora: Create. Convert. Simplify.'
+const HOME_HEADING = 'Nexaris: Create. Convert. Simplify.'
 
 const { check, report } = createRecorder()
 const site = await serveStatic(root)
@@ -45,7 +45,7 @@ for (const scheme of ['light', 'dark']) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       check(`${tag} no horizontal overflow`, overflow <= 0, `${overflow}px`)
       check(`${tag} no console errors`, page.errors.length === 0, page.errors.join(' | '))
-      check(`${tag} title names the site`, (await page.title()).includes('Nexora'))
+      check(`${tag} title names the site`, (await page.title()).includes('Nexaris'))
       await page.evaluate(axeSource)
       const violations = await page.evaluate(async () =>
         (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map(
@@ -70,10 +70,13 @@ for (const scheme of ['light', 'dark']) {
   await page.waitForSelector('main h1')
   check('home h1 accessible name names the site', (await page.getByRole('heading', { level: 1, name: HOME_HEADING }).count()) === 1)
   // innerText includes visually hidden text, so compare the text outside the .sr-only span.
-  check('home h1 shows only the tagline visibly', (await page.locator('h1').evaluate((h1) => [...h1.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('')) ) === 'Create. Convert. Simplify.' && (await page.locator('h1 .sr-only').textContent()) === 'Nexora: ')
+  check('home h1 shows only the tagline visibly', (await page.locator('h1').evaluate((h1) => [...h1.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('')) ) === 'Create. Convert. Simplify.' && (await page.locator('h1 .sr-only').textContent()) === 'Nexaris: ')
   const navLinks = await page.locator('.site-nav a').allTextContents()
   check('desktop nav items', JSON.stringify(navLinks) === JSON.stringify(['Home', 'Convert', 'Edit', 'Create', 'Favourites']), navLinks.join(','))
   check('desktop menu toggle hidden', !(await page.locator('.menu-toggle').isVisible()))
+  // The wordmark is assembled from separate text nodes, so check what is actually rendered.
+  check('header wordmark reads "Nexaris" with an accessible name', (await page.locator('.site-header .wordmark').innerText()) === 'Nexaris' && (await page.locator('.site-header .wordmark').getAttribute('aria-label')) === 'Nexaris home')
+  check('footer wordmark and copyright use the new name', (await page.locator('.site-footer .wordmark').innerText()) === 'Nexaris' && (await page.locator('.footer-legal').innerText()).endsWith('Nexaris'))
   for (const [label, route] of [['Convert', '/convert/'], ['Edit', '/edit/'], ['Create', '/create/'], ['Favourites', '/favourites/'], ['Home', '/']]) {
     await page.locator('.site-nav').getByRole('link', { name: label, exact: true }).click()
     await page.waitForSelector('main h1')
@@ -196,7 +199,7 @@ for (const viewportName of ['desktop', 'mobile']) {
   check('star starts unpressed', (await star.getAttribute('aria-pressed')) === 'false')
   await star.click()
   check('star is pressed after clicking', (await star.getAttribute('aria-pressed')) === 'true')
-  check('saved in localStorage', (await page.evaluate(() => localStorage.getItem('nexora:favourites'))) === '["image-converter"]')
+  check('saved in localStorage', (await page.evaluate(() => localStorage.getItem('nexaris:favourites'))) === '["image-converter"]')
   const second = page.getByRole('button', { name: 'Favourite PDF Merger' })
   await second.focus()
   await page.keyboard.press('Enter')
@@ -236,11 +239,11 @@ for (const viewportName of ['desktop', 'mobile']) {
   await page.getByRole('button', { name: 'Favourite Image Converter' }).click()
   check('removing one keeps the other', (await page.locator('.tool-card').count()) === 1)
   check('focus stays in the list after removal', await page.evaluate(() => document.activeElement.classList.contains('fav-button')))
-  await page.evaluate(() => localStorage.setItem('nexora:favourites', '{broken'))
+  await page.evaluate(() => localStorage.setItem('nexaris:favourites', '{broken'))
   await page.reload()
   await page.waitForSelector('main h1')
   check('corrupt stored data does not break the page', (await page.locator('.empty-state').count()) === 1 && page.errors.length === 0, page.errors.join('|'))
-  await page.evaluate(() => localStorage.setItem('nexora:favourites', '["ghost-tool", 3, "svg-converter"]'))
+  await page.evaluate(() => localStorage.setItem('nexaris:favourites', '["ghost-tool", 3, "svg-converter"]'))
   await page.reload()
   await page.waitForSelector('main h1')
   check('unknown ids are ignored', (await page.locator('.tool-card').count()) === 1)

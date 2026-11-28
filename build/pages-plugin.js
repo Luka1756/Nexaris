@@ -1,8 +1,8 @@
 // Vite plugin that turns the page list in src/site.js into real, static HTML files.
 //
 // index.html is the template. It contains two placeholders:
-//   <!--nexora:head-->      replaced with <title>, description, canonical, Open Graph
-//   <!--nexora:fallback-->  replaced with a small readable fallback inside #app
+//   <!--nexaris:head-->      replaced with <title>, description, canonical, Open Graph
+//   <!--nexaris:fallback-->  replaced with a small readable fallback inside #app
 // The browser app (src/main.js) renders the interactive page over the fallback.
 //
 // Dev:   the placeholders are filled per request, based on the URL.
@@ -13,8 +13,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getPages, resolvePage, PRIMARY_NAV, SITE_NAME } from '../src/site.js'
 
-const HEAD_PLACEHOLDER = '<!--nexora:head-->'
-const FALLBACK_PLACEHOLDER = '<!--nexora:fallback-->'
+const HEAD_PLACEHOLDER = '<!--nexaris:head-->'
+const FALLBACK_PLACEHOLDER = '<!--nexaris:fallback-->'
 
 const escapeHtml = (value) =>
   String(value)
@@ -49,7 +49,7 @@ function renderFallback(page) {
     `<h1>${escapeHtml(page.heading)}</h1>`,
     `<p>${escapeHtml(page.description)}</p>`,
     `<nav aria-label="Main"><ul>${links}</ul></nav>`,
-    '<noscript><p>Nexora needs JavaScript to run its tools.</p></noscript>',
+    '<noscript><p>Nexaris needs JavaScript to run its tools.</p></noscript>',
     '</main>',
   ].join('')
 }
@@ -77,11 +77,11 @@ function renderRobots(siteUrl) {
   return `${lines.join('\n')}\n`
 }
 
-export default function nexoraPages({ siteUrl = '' } = {}) {
+export default function nexarisPages({ siteUrl = '' } = {}) {
   let config
 
   return {
-    name: 'nexora-pages',
+    name: 'nexaris-pages',
 
     configResolved(resolved) {
       config = resolved
@@ -98,7 +98,7 @@ export default function nexoraPages({ siteUrl = '' } = {}) {
       const outDir = path.resolve(config.root, config.build.outDir)
       const template = await readFile(path.join(outDir, 'index.html'), 'utf8')
       if (!template.includes(HEAD_PLACEHOLDER) || !template.includes(FALLBACK_PLACEHOLDER)) {
-        throw new Error('nexora-pages: placeholders are missing from the built index.html')
+        throw new Error('nexaris-pages: placeholders are missing from the built index.html')
       }
 
       const pages = getPages()
@@ -114,7 +114,7 @@ export default function nexoraPages({ siteUrl = '' } = {}) {
         await writeFile(path.join(outDir, 'sitemap.xml'), renderSitemap(pages, siteUrl))
       } else {
         config.logger.warn(
-          '\n[nexora] SITE_URL is not set: canonical links, og:url and sitemap.xml were omitted.\n' +
+          '\n[nexaris] SITE_URL is not set: canonical links, og:url and sitemap.xml were omitted.\n' +
             '         Set it in site.config.js or with SITE_URL=https://your-domain npm run build.\n',
         )
       }

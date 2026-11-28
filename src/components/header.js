@@ -3,7 +3,7 @@ import { h } from '../utils/dom.js'
 import { icon } from './icons.js'
 import { createSearch } from './search.js'
 
-export const createWordmark = () => h('a', { class: 'wordmark', href: '/', 'aria-label': 'Nexora home' }, 'Nex', h('span', {}, 'ora'))
+export const createWordmark = () => h('a', { class: 'wordmark', href: '/', 'aria-label': 'Nexaris home' }, 'Nex', h('span', {}, 'aris'))
 
 export function createHeader(page) {
   const navId = 'site-nav'

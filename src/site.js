@@ -3,7 +3,7 @@
 
 import { CATEGORIES, TOOLS, isAvailable, toolPath } from './tools/registry.js'
 
-export const SITE_NAME = 'Nexora'
+export const SITE_NAME = 'Nexaris'
 export const TAGLINE = 'Create. Convert. Simplify.'
 
 export const PRIMARY_NAV = [

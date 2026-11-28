@@ -49,12 +49,12 @@ export function renderHomePage() {
       h(
         'p',
         { class: 'lead' },
-        'Nexora is a collection of free tools for converting, editing and creating images, PDFs, audio and more, designed to run in your browser.',
+        'Nexaris is a collection of free tools for converting, editing and creating images, PDFs, audio and more, designed to run in your browser.',
       ),
       h(
         'p',
         { class: 'notice' },
-        'Nexora is in early development. Tools are being released one at a time, and anything marked “Coming soon” is not available yet.',
+        'Nexaris is in early development. Tools are being released one at a time, and anything marked “Coming soon” is not available yet.',
       ),
       h(
         'div',

@@ -20,7 +20,7 @@ export function createFooter() {
           h(
             'p',
             {},
-            'Nexora tools are built to run in your browser, so your files stay on your device unless a tool clearly says otherwise.',
+            'Nexaris tools are built to run in your browser, so your files stay on your device unless a tool clearly says otherwise.',
           ),
         ),
         h(
@@ -33,7 +33,7 @@ export function createFooter() {
           ),
         ),
       ),
-      h('p', { class: 'footer-legal' }, `© ${new Date().getFullYear()} Nexora`),
+      h('p', { class: 'footer-legal' }, `© ${new Date().getFullYear()} Nexaris`),
     ),
   )
 }
