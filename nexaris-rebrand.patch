@@ -1,0 +1,413 @@
+From 81f27317dfd9cda2cf4497cf70eb372c03a14be0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 02:52:48 +0000
+Subject: [PATCH] Rename Nexora to Nexaris
+
+Replaces the project name everywhere it is used:
+- display name, page titles, Open Graph metadata, noscript fallback,
+  homepage copy, footer and README/docs
+- header and footer wordmark, which is built from two text nodes
+  ("Nex" + accented "aris"), plus its accessible name
+- package.json and package-lock.json name
+- localStorage keys and the storage change event (nexaris:*)
+- build plugin identifiers, HTML template placeholders and log prefix
+- tests and the fixture temp-folder prefix
+
+Adds a browser check that the rendered header and footer wordmarks read
+"Nexaris". No functional or visual changes otherwise.
+
+Saved favourites and recently used tools under the old nexora:* keys are
+not migrated, so they will not carry over in browsers that have them.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HcitLoJmXSknb3AfzMf4kb
+---
+ README.md                |  4 ++--
+ build/pages-plugin.js    | 18 +++++++++---------
+ docs/testing.md          |  2 +-
+ index.html               |  4 ++--
+ package-lock.json        |  4 ++--
+ package.json             |  2 +-
+ src/components/footer.js |  4 ++--
+ src/components/header.js |  2 +-
+ src/components/icons.js  |  2 +-
+ src/pages/home.js        |  4 ++--
+ src/site.js              |  2 +-
+ src/utils/storage.js     |  6 +++---
+ tests/e2e/fixture.mjs    |  8 ++++----
+ tests/e2e/run.mjs        | 15 +++++++++------
+ tests/storage.test.js    |  6 +++---
+ vite.config.js           |  4 ++--
+ 16 files changed, 45 insertions(+), 42 deletions(-)
+
+diff --git a/README.md b/README.md
+index 6b12f68..a3e37c1 100644
+--- a/README.md
++++ b/README.md
+@@ -1,8 +1,8 @@
+-# Nexora
++# Nexaris
+ 
+ **Create. Convert. Simplify.**
+ 
+-Nexora is a browser-first collection of tools for converting, editing and creating images, PDFs, audio and more. Tools run locally in the browser; there is no backend.
++Nexaris is a browser-first collection of tools for converting, editing and creating images, PDFs, audio and more. Tools run locally in the browser; there is no backend.
+ 
+ Stack: Vite, vanilla JavaScript, HTML5, CSS3. Icons from [Lucide](https://lucide.dev).
+ 
+diff --git a/build/pages-plugin.js b/build/pages-plugin.js
+index c243f7a..acafa78 100644
+--- a/build/pages-plugin.js
++++ b/build/pages-plugin.js
+@@ -1,8 +1,8 @@
+ // Vite plugin that turns the page list in src/site.js into real, static HTML files.
+ //
+ // index.html is the template. It contains two placeholders:
+-//   <!--nexora:head-->      replaced with <title>, description, canonical, Open Graph
+-//   <!--nexora:fallback-->  replaced with a small readable fallback inside #app
++//   <!--nexaris:head-->      replaced with <title>, description, canonical, Open Graph
++//   <!--nexaris:fallback-->  replaced with a small readable fallback inside #app
+ // The browser app (src/main.js) renders the interactive page over the fallback.
+ //
+ // Dev:   the placeholders are filled per request, based on the URL.
+@@ -13,8 +13,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
+ import path from 'node:path'
+ import { getPages, resolvePage, PRIMARY_NAV, SITE_NAME } from '../src/site.js'
+ 
+-const HEAD_PLACEHOLDER = '<!--nexora:head-->'
+-const FALLBACK_PLACEHOLDER = '<!--nexora:fallback-->'
++const HEAD_PLACEHOLDER = '<!--nexaris:head-->'
++const FALLBACK_PLACEHOLDER = '<!--nexaris:fallback-->'
+ 
+ const escapeHtml = (value) =>
+   String(value)
+@@ -49,7 +49,7 @@ function renderFallback(page) {
+     `<h1>${escapeHtml(page.heading)}</h1>`,
+     `<p>${escapeHtml(page.description)}</p>`,
+     `<nav aria-label="Main"><ul>${links}</ul></nav>`,
+-    '<noscript><p>Nexora needs JavaScript to run its tools.</p></noscript>',
++    '<noscript><p>Nexaris needs JavaScript to run its tools.</p></noscript>',
+     '</main>',
+   ].join('')
+ }
+@@ -77,11 +77,11 @@ function renderRobots(siteUrl) {
+   return `${lines.join('\n')}\n`
+ }
+ 
+-export default function nexoraPages({ siteUrl = '' } = {}) {
++export default function nexarisPages({ siteUrl = '' } = {}) {
+   let config
+ 
+   return {
+-    name: 'nexora-pages',
++    name: 'nexaris-pages',
+ 
+     configResolved(resolved) {
+       config = resolved
+@@ -98,7 +98,7 @@ export default function nexoraPages({ siteUrl = '' } = {}) {
+       const outDir = path.resolve(config.root, config.build.outDir)
+       const template = await readFile(path.join(outDir, 'index.html'), 'utf8')
+       if (!template.includes(HEAD_PLACEHOLDER) || !template.includes(FALLBACK_PLACEHOLDER)) {
+-        throw new Error('nexora-pages: placeholders are missing from the built index.html')
++        throw new Error('nexaris-pages: placeholders are missing from the built index.html')
+       }
+ 
+       const pages = getPages()
+@@ -114,7 +114,7 @@ export default function nexoraPages({ siteUrl = '' } = {}) {
+         await writeFile(path.join(outDir, 'sitemap.xml'), renderSitemap(pages, siteUrl))
+       } else {
+         config.logger.warn(
+-          '\n[nexora] SITE_URL is not set: canonical links, og:url and sitemap.xml were omitted.\n' +
++          '\n[nexaris] SITE_URL is not set: canonical links, og:url and sitemap.xml were omitted.\n' +
+             '         Set it in site.config.js or with SITE_URL=https://your-domain npm run build.\n',
+         )
+       }
+diff --git a/docs/testing.md b/docs/testing.md
+index 9dd4000..c5d646a 100644
+--- a/docs/testing.md
++++ b/docs/testing.md
+@@ -30,7 +30,7 @@ Both use a small static server (`tests/e2e/harness.mjs`) that behaves like produ
+ ### What `run.mjs` covers
+ 
+ - Every page (`/`, `/convert/`, `/edit/`, `/create/`, `/favourites/`) at 375, 768 and 1280 px, in light and dark mode: HTTP 200, exactly one `h1`, no horizontal overflow, no console errors, correct title, and zero axe-core accessibility violations.
+-- Homepage heading: accessible name is "Nexora: Create. Convert. Simplify."; the visible text is the tagline.
++- Homepage heading: accessible name is "Nexaris: Create. Convert. Simplify."; the visible text is the tagline.
+ - Navigation on desktop and mobile, the mobile menu (open, Escape, focus return), and unknown URLs returning a real 404 page.
+ - Search: combobox semantics, ranking, arrow keys, Enter, Escape, outside click, the `/` shortcut, no-match message, hostile input staying inert, and a visible "Coming soon" badge on unfinished results.
+ - Favourites: toggling by mouse and keyboard, persistence, order, cross-tab updates, empty state, focus after removal, corrupt or unknown stored data, and visible "Coming soon" status on favourited unfinished tools.
+diff --git a/index.html b/index.html
+index 4ceb3ef..19b12bb 100644
+--- a/index.html
++++ b/index.html
+@@ -4,10 +4,10 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+-    <!--nexora:head-->
++    <!--nexaris:head-->
+   </head>
+   <body>
+-    <div id="app"><!--nexora:fallback--></div>
++    <div id="app"><!--nexaris:fallback--></div>
+     <script type="module" src="/src/main.js"></script>
+   </body>
+ </html>
+diff --git a/package-lock.json b/package-lock.json
+index 70c256b..3034e06 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,11 +1,11 @@
+ {
+-  "name": "nexora",
++  "name": "nexaris",
+   "version": "0.1.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+-      "name": "nexora",
++      "name": "nexaris",
+       "version": "0.1.0",
+       "dependencies": {
+         "lucide": "^1.73.0"
+diff --git a/package.json b/package.json
+index 6948a12..89efce6 100644
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,5 @@
+ {
+-  "name": "nexora",
++  "name": "nexaris",
+   "version": "0.1.0",
+   "private": true,
+   "type": "module",
+diff --git a/src/components/footer.js b/src/components/footer.js
+index 76349d7..fc9da8b 100644
+--- a/src/components/footer.js
++++ b/src/components/footer.js
+@@ -20,7 +20,7 @@ export function createFooter() {
+           h(
+             'p',
+             {},
+-            'Nexora tools are built to run in your browser, so your files stay on your device unless a tool clearly says otherwise.',
++            'Nexaris tools are built to run in your browser, so your files stay on your device unless a tool clearly says otherwise.',
+           ),
+         ),
+         h(
+@@ -33,7 +33,7 @@ export function createFooter() {
+           ),
+         ),
+       ),
+-      h('p', { class: 'footer-legal' }, `© ${new Date().getFullYear()} Nexora`),
++      h('p', { class: 'footer-legal' }, `© ${new Date().getFullYear()} Nexaris`),
+     ),
+   )
+ }
+diff --git a/src/components/header.js b/src/components/header.js
+index 48df296..0f6f630 100644
+--- a/src/components/header.js
++++ b/src/components/header.js
+@@ -3,7 +3,7 @@ import { h } from '../utils/dom.js'
+ import { icon } from './icons.js'
+ import { createSearch } from './search.js'
+ 
+-export const createWordmark = () => h('a', { class: 'wordmark', href: '/', 'aria-label': 'Nexora home' }, 'Nex', h('span', {}, 'ora'))
++export const createWordmark = () => h('a', { class: 'wordmark', href: '/', 'aria-label': 'Nexaris home' }, 'Nex', h('span', {}, 'aris'))
+ 
+ export function createHeader(page) {
+   const navId = 'site-nav'
+diff --git a/src/components/icons.js b/src/components/icons.js
+index df7000f..1a905d0 100644
+--- a/src/components/icons.js
++++ b/src/components/icons.js
+@@ -1,4 +1,4 @@
+-// Only the icons Nexora uses are imported, so the bundle stays small.
++// Only the icons Nexaris uses are imported, so the bundle stays small.
+ // Tool and category icons are referenced by name from the registry.
+ 
+ import {
+diff --git a/src/pages/home.js b/src/pages/home.js
+index 891deff..2fa7715 100644
+--- a/src/pages/home.js
++++ b/src/pages/home.js
+@@ -49,12 +49,12 @@ export function renderHomePage() {
+       h(
+         'p',
+         { class: 'lead' },
+-        'Nexora is a collection of free tools for converting, editing and creating images, PDFs, audio and more, designed to run in your browser.',
++        'Nexaris is a collection of free tools for converting, editing and creating images, PDFs, audio and more, designed to run in your browser.',
+       ),
+       h(
+         'p',
+         { class: 'notice' },
+-        'Nexora is in early development. Tools are being released one at a time, and anything marked “Coming soon” is not available yet.',
++        'Nexaris is in early development. Tools are being released one at a time, and anything marked “Coming soon” is not available yet.',
+       ),
+       h(
+         'div',
+diff --git a/src/site.js b/src/site.js
+index cc0559d..51081a9 100644
+--- a/src/site.js
++++ b/src/site.js
+@@ -3,7 +3,7 @@
+ 
+ import { CATEGORIES, TOOLS, isAvailable, toolPath } from './tools/registry.js'
+ 
+-export const SITE_NAME = 'Nexora'
++export const SITE_NAME = 'Nexaris'
+ export const TAGLINE = 'Create. Convert. Simplify.'
+ 
+ export const PRIMARY_NAV = [
+diff --git a/src/utils/storage.js b/src/utils/storage.js
+index f6b89b7..5ea69ed 100644
+--- a/src/utils/storage.js
++++ b/src/utils/storage.js
+@@ -2,11 +2,11 @@
+ // Nothing here is sent anywhere. Stored data is validated on every read, and every
+ // access is wrapped so private modes or blocked storage degrade to "nothing saved".
+ 
+-const FAVOURITES_KEY = 'nexora:favourites'
+-const RECENTS_KEY = 'nexora:recents'
++const FAVOURITES_KEY = 'nexaris:favourites'
++const RECENTS_KEY = 'nexaris:recents'
+ const MAX_RECENTS = 6
+ 
+-export const CHANGE_EVENT = 'nexora:storage-change'
++export const CHANGE_EVENT = 'nexaris:storage-change'
+ 
+ function readIds(key) {
+   try {
+diff --git a/tests/e2e/fixture.mjs b/tests/e2e/fixture.mjs
+index a6571eb..400fc34 100644
+--- a/tests/e2e/fixture.mjs
++++ b/tests/e2e/fixture.mjs
+@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
+ import { createRecorder, VIEWPORTS, launchBrowser, newPage, serveStatic } from './harness.mjs'
+ 
+ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+-const copy = await mkdtemp(path.join(tmpdir(), 'nexora-fixture-'))
++const copy = await mkdtemp(path.join(tmpdir(), 'nexaris-fixture-'))
+ const { check, report } = createRecorder()
+ let exitCode = 1
+ 
+@@ -39,7 +39,7 @@ try {
+   const dist = path.join(copy, 'dist')
+   const toolHtml = await readFile(path.join(dist, 'tools/image-converter/index.html'), 'utf8')
+   const sitemap = await readFile(path.join(dist, 'sitemap.xml'), 'utf8')
+-  check('tool page is generated', toolHtml.includes('<title>Image Converter – Nexora</title>'))
++  check('tool page is generated', toolHtml.includes('<title>Image Converter – Nexaris</title>'))
+   check('tool page has its own canonical', toolHtml.includes('<link rel="canonical" href="https://example.test/tools/image-converter/" />'))
+   check('sitemap lists the tool page', sitemap.includes('<loc>https://example.test/tools/image-converter/</loc>'))
+   check('sitemap still excludes favourites and 404', !sitemap.includes('favourites') && !sitemap.includes('404'))
+@@ -56,13 +56,13 @@ try {
+   check('no Recently used section before any use', !(await page.locator('#recent-heading').isVisible()))
+ 
+   // Recents only ever show tools that exist and are available.
+-  await page.evaluate(() => localStorage.setItem('nexora:recents', JSON.stringify(['pdf-merger', 'ghost', 'image-converter'])))
++  await page.evaluate(() => localStorage.setItem('nexaris:recents', JSON.stringify(['pdf-merger', 'ghost', 'image-converter'])))
+   await page.reload()
+   await page.waitForSelector('#popular .tool-card')
+   check('Recently used appears once a tool was used', await page.locator('#recent-heading').isVisible())
+   const recent = await page.locator('section[aria-labelledby=recent-heading] .tool-card-title').allTextContents()
+   check('only available tools are listed there', JSON.stringify(recent) === '["Image Converter"]', recent.join(','))
+-  await page.evaluate(() => localStorage.removeItem('nexora:recents'))
++  await page.evaluate(() => localStorage.removeItem('nexaris:recents'))
+   await page.reload()
+   await page.waitForSelector('#popular .tool-card')
+   check('Recently used hides again when empty', !(await page.locator('#recent-heading').isVisible()))
+diff --git a/tests/e2e/run.mjs b/tests/e2e/run.mjs
+index e2d6cb8..0cbacc8 100644
+--- a/tests/e2e/run.mjs
++++ b/tests/e2e/run.mjs
+@@ -23,7 +23,7 @@ const shotsDir = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : '
+ if (shotsDir) await mkdir(shotsDir, { recursive: true })
+ 
+ const ROUTES = ['/', '/convert/', '/edit/', '/create/', '/favourites/']
+-const HOME_HEADING = 'Nexora: Create. Convert. Simplify.'
++const HOME_HEADING = 'Nexaris: Create. Convert. Simplify.'
+ 
+ const { check, report } = createRecorder()
+ const site = await serveStatic(root)
+@@ -45,7 +45,7 @@ for (const scheme of ['light', 'dark']) {
+       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+       check(`${tag} no horizontal overflow`, overflow <= 0, `${overflow}px`)
+       check(`${tag} no console errors`, page.errors.length === 0, page.errors.join(' | '))
+-      check(`${tag} title names the site`, (await page.title()).includes('Nexora'))
++      check(`${tag} title names the site`, (await page.title()).includes('Nexaris'))
+       await page.evaluate(axeSource)
+       const violations = await page.evaluate(async () =>
+         (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map(
+@@ -70,10 +70,13 @@ for (const scheme of ['light', 'dark']) {
+   await page.waitForSelector('main h1')
+   check('home h1 accessible name names the site', (await page.getByRole('heading', { level: 1, name: HOME_HEADING }).count()) === 1)
+   // innerText includes visually hidden text, so compare the text outside the .sr-only span.
+-  check('home h1 shows only the tagline visibly', (await page.locator('h1').evaluate((h1) => [...h1.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('')) ) === 'Create. Convert. Simplify.' && (await page.locator('h1 .sr-only').textContent()) === 'Nexora: ')
++  check('home h1 shows only the tagline visibly', (await page.locator('h1').evaluate((h1) => [...h1.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('')) ) === 'Create. Convert. Simplify.' && (await page.locator('h1 .sr-only').textContent()) === 'Nexaris: ')
+   const navLinks = await page.locator('.site-nav a').allTextContents()
+   check('desktop nav items', JSON.stringify(navLinks) === JSON.stringify(['Home', 'Convert', 'Edit', 'Create', 'Favourites']), navLinks.join(','))
+   check('desktop menu toggle hidden', !(await page.locator('.menu-toggle').isVisible()))
++  // The wordmark is assembled from separate text nodes, so check what is actually rendered.
++  check('header wordmark reads "Nexaris" with an accessible name', (await page.locator('.site-header .wordmark').innerText()) === 'Nexaris' && (await page.locator('.site-header .wordmark').getAttribute('aria-label')) === 'Nexaris home')
++  check('footer wordmark and copyright use the new name', (await page.locator('.site-footer .wordmark').innerText()) === 'Nexaris' && (await page.locator('.footer-legal').innerText()).endsWith('Nexaris'))
+   for (const [label, route] of [['Convert', '/convert/'], ['Edit', '/edit/'], ['Create', '/create/'], ['Favourites', '/favourites/'], ['Home', '/']]) {
+     await page.locator('.site-nav').getByRole('link', { name: label, exact: true }).click()
+     await page.waitForSelector('main h1')
+@@ -196,7 +199,7 @@ for (const viewportName of ['desktop', 'mobile']) {
+   check('star starts unpressed', (await star.getAttribute('aria-pressed')) === 'false')
+   await star.click()
+   check('star is pressed after clicking', (await star.getAttribute('aria-pressed')) === 'true')
+-  check('saved in localStorage', (await page.evaluate(() => localStorage.getItem('nexora:favourites'))) === '["image-converter"]')
++  check('saved in localStorage', (await page.evaluate(() => localStorage.getItem('nexaris:favourites'))) === '["image-converter"]')
+   const second = page.getByRole('button', { name: 'Favourite PDF Merger' })
+   await second.focus()
+   await page.keyboard.press('Enter')
+@@ -236,11 +239,11 @@ for (const viewportName of ['desktop', 'mobile']) {
+   await page.getByRole('button', { name: 'Favourite Image Converter' }).click()
+   check('removing one keeps the other', (await page.locator('.tool-card').count()) === 1)
+   check('focus stays in the list after removal', await page.evaluate(() => document.activeElement.classList.contains('fav-button')))
+-  await page.evaluate(() => localStorage.setItem('nexora:favourites', '{broken'))
++  await page.evaluate(() => localStorage.setItem('nexaris:favourites', '{broken'))
+   await page.reload()
+   await page.waitForSelector('main h1')
+   check('corrupt stored data does not break the page', (await page.locator('.empty-state').count()) === 1 && page.errors.length === 0, page.errors.join('|'))
+-  await page.evaluate(() => localStorage.setItem('nexora:favourites', '["ghost-tool", 3, "svg-converter"]'))
++  await page.evaluate(() => localStorage.setItem('nexaris:favourites', '["ghost-tool", 3, "svg-converter"]'))
+   await page.reload()
+   await page.waitForSelector('main h1')
+   check('unknown ids are ignored', (await page.locator('.tool-card').count()) === 1)
+diff --git a/tests/storage.test.js b/tests/storage.test.js
+index 848315d..8fd09a3 100644
+--- a/tests/storage.test.js
++++ b/tests/storage.test.js
+@@ -23,11 +23,11 @@ test('favourites toggle on and off and persist', () => {
+ })
+ 
+ test('corrupt or wrongly shaped stored data is ignored', () => {
+-  store.set('nexora:favourites', '{not json')
++  store.set('nexaris:favourites', '{not json')
+   assert.deepEqual(storage.getFavourites(), [])
+-  store.set('nexora:favourites', '{"a":1}')
++  store.set('nexaris:favourites', '{"a":1}')
+   assert.deepEqual(storage.getFavourites(), [])
+-  store.set('nexora:favourites', '["ok", 5, null, "ok", "also"]')
++  store.set('nexaris:favourites', '["ok", 5, null, "ok", "also"]')
+   assert.deepEqual(storage.getFavourites(), ['ok', 'also'])
+ })
+ 
+diff --git a/vite.config.js b/vite.config.js
+index 64c0a6b..1284dd7 100644
+--- a/vite.config.js
++++ b/vite.config.js
+@@ -1,7 +1,7 @@
+ import { defineConfig } from 'vite'
+-import nexoraPages from './build/pages-plugin.js'
++import nexarisPages from './build/pages-plugin.js'
+ import { SITE_URL } from './site.config.js'
+ 
+ export default defineConfig({
+-  plugins: [nexoraPages({ siteUrl: SITE_URL })],
++  plugins: [nexarisPages({ siteUrl: SITE_URL })],
+ })
+-- 
+2.43.0
+
