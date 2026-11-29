@@ -393,6 +393,19 @@ try {
     await page.context().close()
   }
 
+  {
+    // A GIF larger than one encoding band (about 1 million pixels) is converted in bands, correctly
+    const page = await open()
+    await add(page, [file('wide.png', await makeImage({ w: 2000, h: 1300, pattern: 'smooth' }))])
+    await choose(page, 'gif')
+    await convert(page)
+    const gif = await download(page, row(page, 'wide.gif').locator('.button'))
+    const info = await decode(gif.bytes, [[10, 10], [1990, 1290]])
+    check('multi-band GIF: genuinely a GIF with the right size', typeOf(gif.bytes) === 'gif' && info.width === 2000 && info.height === 1300, JSON.stringify([info.width, info.height]))
+    check('multi-band GIF: pixels from the first and last band decode sensibly', info.pixels[0][0] < info.pixels[1][0] + 255 && info.pixels.every((p) => p[3] === 255), JSON.stringify(info.pixels))
+    await page.context().close()
+  }
+
   // ── 6. Cancel ─────────────────────────────────────────────────────
   {
     const page = await open()

@@ -51,11 +51,11 @@ Recorded 2026-11-29 on Chrome 153, Node 22, for the Image Converter branch:
 
 | Suite | Result |
 |---|---|
-| Unit tests | 130 passed, 0 failed |
+| Unit tests | 141 passed, 0 failed |
 | Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
 | Foundation tests (`foundation.mjs`) | 182 passed, 0 failed |
-| Image Converter tests (`image-converter.mjs`) | 130 passed, 0 failed |
+| Image Converter tests (`image-converter.mjs`) | 132 passed, 0 failed |
 
 The Chrome used here cannot encode AVIF, so AVIF output is covered by unit tests with a fake encoder, and the browser test checks that the option is correctly not offered. In a browser that can encode AVIF the same test converts to AVIF and decodes the result.
 

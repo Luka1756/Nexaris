@@ -7,15 +7,17 @@
 //   env.yieldToUI()                   optional; lets the page repaint and handle clicks between files
 //
 // Memory: files are converted one at a time; the decoded bitmap and the canvas are released as soon as
-// they are no longer needed, including when a conversion fails or is cancelled.
+// they are no longer needed, including when a conversion fails or is cancelled. Pixels are only ever read
+// from the canvas in bands (transparency check and GIF encoding), never as one whole-image copy.
+// canvas.toBlob (PNG, JPG, WebP, AVIF) is done by the browser, which manages its own memory for it.
 
-import { ToolError, throwIfAborted } from '../../utils/errors.js'
+import { ToolError, isAbortError, throwIfAborted } from '../../utils/errors.js'
 import { sniffBytes } from '../../utils/files.js'
 import { outputName, uniqueNames } from '../../utils/filenames.js'
 import { processEach } from '../../utils/process.js'
 import { detectAnimation } from './animation.js'
 import { getFormat } from './formats.js'
-import { encodeGif } from './gif.js'
+import { encodeGifBanded } from './gif.js'
 import { scanTransparency } from './transparency.js'
 
 export const BACKGROUNDS = {
@@ -122,11 +124,19 @@ export async function convertImage(file, options, env) {
 
     let blob
     if (format.id === 'gif') {
+      // Read and encode in bands: the whole image is never copied into one pixel buffer.
       let gif
       try {
-        gif = encodeGif({ width, height, data: surface.readRows(0, height) })
+        gif = await encodeGifBanded({
+          width,
+          height,
+          readRows: (y, rows) => surface.readRows(y, rows),
+          signal,
+          pause: env.yieldToUI,
+          onProgress: (fraction) => onProgress?.(0.6 + fraction * 0.4),
+        })
       } catch (error) {
-        if (error instanceof ToolError) throw error
+        if (error instanceof ToolError || isAbortError(error)) throw error
         throw tooLarge
       }
       blob = new Blob([gif.bytes], { type: format.mime })
