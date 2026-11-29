@@ -30,6 +30,8 @@ export default createFileWorkflow({
 })
 ```
 
+Optional extras: `inspect(file)` (async, returns warnings shown under a file as soon as it is added, e.g. "this GIF is animated"), `notes: [text]` on any output (shown under the result), and a settings field `help` that can be a function of the current values. A tool's module may also export an `async` mount function when it must detect browser capabilities before building its settings (the Image Converter does).
+
 Throw `ToolError('message')` for problems the user should read; any other error shows a generic message so internals never reach the page. Call `throwIfAborted(signal)` between long steps so Cancel works. Report progress only when you really know it.
 
 Non-file tools export `default (ctx) => HTMLElement` and call `ctx.recordUse()` after a successful use.

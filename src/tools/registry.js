@@ -54,10 +54,43 @@ export const TOOLS = [
     name: 'Image Converter',
     category: 'convert',
     icon: 'ImageUp',
-    description: 'Convert images between PNG, JPG, WebP and more.',
-    keywords: ['png', 'jpg', 'jpeg', 'webp', 'format', 'photo', 'picture'],
+    description: 'Convert images between PNG, JPG, WebP, AVIF and GIF.',
+    keywords: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'format', 'photo', 'picture'],
     popular: true,
-    status: 'coming-soon',
+    status: 'available',
+    help: {
+      steps: [
+        'Add one or more images by dragging them in or choosing them from your device.',
+        'Pick the format to convert to. For JPG, WebP and AVIF you can also set the quality.',
+        'Press Convert, check the results, then download each file or all of them as a ZIP.',
+      ],
+      notes: [
+        'Only formats your browser can really create are offered, so the list can differ between browsers.',
+        'Animated GIF, WebP and PNG files are converted to a still image of their first frame.',
+      ],
+      faq: [
+        {
+          q: 'Are my images uploaded?',
+          a: 'No. Images are read and converted by your browser on this device, and nothing is sent to a server.',
+        },
+        {
+          q: 'Why is a format missing from the “Convert to” list?',
+          a: 'Browsers differ in which formats they can create. AVIF, for example, is not available in every browser. Only formats that your browser can really produce are offered.',
+        },
+        {
+          q: 'What happens to transparency?',
+          a: 'PNG, WebP and AVIF keep it. GIF keeps it as fully transparent or fully solid pixels. JPG cannot store transparency, so transparent areas are filled with the colour you choose.',
+        },
+        {
+          q: 'Why did my file get bigger?',
+          a: 'Converting to a lossless format such as PNG, or from a well-compressed format to a less efficient one, can increase the size. The result shows the exact change for every file. For smaller files, try WebP or AVIF, or lower the quality.',
+        },
+        {
+          q: 'Can I convert an animated GIF?',
+          a: 'Only its first frame is converted, so the result is a still image. Nexaris tells you when a file is animated.',
+        },
+      ],
+    },
   },
   {
     id: 'image-to-pdf',

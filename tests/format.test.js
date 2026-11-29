@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatBytes, describeSizeChange, pluralise } from '../src/utils/format.js'
+import { formatBytes, describeSizeChange, pluralise, sizeSummary } from '../src/utils/format.js'
 
 test('formatBytes', () => {
   assert.equal(formatBytes(0), '0 B')
@@ -24,4 +24,10 @@ test('pluralise', () => {
   assert.equal(pluralise(1, 'file'), '1 file')
   assert.equal(pluralise(0, 'file'), '0 files')
   assert.equal(pluralise(3, 'file'), '3 files')
+})
+
+test('sizeSummary', () => {
+  assert.equal(sizeSummary(2048, 1024), '2 KB → 1 KB · 50% smaller')
+  assert.equal(sizeSummary(1000, 1500), '1000 B → 1.5 KB · 50% larger')
+  assert.equal(sizeSummary(1000, 1000), '1000 B → 1000 B · about the same size')
 })

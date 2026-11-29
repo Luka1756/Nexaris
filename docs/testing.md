@@ -14,12 +14,14 @@ Runs `tests/*.test.js` with Node's built-in runner (no extra dependencies): regi
 npm run test:e2e
 ```
 
-This builds the site, then runs three scripts in headless Chrome against `dist/`:
+This builds the site, then runs four scripts in headless Chrome against `dist/`:
 
 - `tests/e2e/run.mjs` checks the real site as built.
 - `tests/e2e/fixture.mjs` builds a throwaway copy in the OS temp folder with one tool marked available, to test what is invisible while every tool is "coming soon" (tool-page generation, canonical and sitemap output, links, "Recently used"). Your working tree is never modified.
 
 - `tests/e2e/foundation.mjs` builds a throwaway copy with two test-only tools added and drives the real tool page and file workflow (see below). The test tools never exist in the real site.
+
+- `tests/e2e/image-converter.mjs` drives the real Image Converter on the production build: it converts real images, reads back the downloaded files and decodes them with the browser (format, size, pixels, transparency), and checks that no request leaves the site.
 
 All use a small static server (`tests/e2e/harness.mjs`) that behaves like production hosting: directory index files, trailing-slash redirects, and a real 404 status with `404.html`.
 
@@ -45,13 +47,16 @@ Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite
 
 ### Baseline
 
-Recorded 2026-11-28 on Chrome 153, Node 22, for the shared tool foundation branch:
+Recorded 2026-11-29 on Chrome 153, Node 22, for the Image Converter branch:
 
 | Suite | Result |
 |---|---|
-| Unit tests | 60 passed, 0 failed |
+| Unit tests | 141 passed, 0 failed |
 | Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
-| Foundation tests (`foundation.mjs`) | 173 passed, 0 failed |
+| Foundation tests (`foundation.mjs`) | 182 passed, 0 failed |
+| Image Converter tests (`image-converter.mjs`) | 132 passed, 0 failed |
+
+The Chrome used here cannot encode AVIF, so AVIF output is covered by unit tests with a fake encoder, and the browser test checks that the option is correctly not offered. In a browser that can encode AVIF the same test converts to AVIF and decodes the result.
 
 Exact counts will change as pages and tools are added; what matters is that the failure count stays at zero.

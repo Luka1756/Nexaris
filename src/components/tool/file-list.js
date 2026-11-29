@@ -7,14 +7,15 @@ const THUMBNAIL_MAX_BYTES = 25 * 1024 * 1024
 /**
  * The list of files the user has added.
  * callbacks: onRemove(index), onMove(index, direction -1|1) (only used when `reorderable`).
- * Returns { element, render(files, { disabled }) }. Thumbnails use blob URLs that are released on re-render.
+ * `notes` (optional) is a Map of File -> [warning text] shown under the file's size.
+ * Returns { element, render(files, { disabled, notes }) }. Thumbnails use blob URLs that are released on re-render.
  */
 export function createFileList({ reorderable = false, onRemove, onMove, urls }) {
   const list = h('ul', { class: 'file-list', 'aria-label': 'Selected files' })
   const element = h('div', { class: 'file-list-wrap' }, list)
   const thumbnails = []
 
-  function render(files, { disabled = false } = {}) {
+  function render(files, { disabled = false, notes = new Map() } = {}) {
     for (const url of thumbnails.splice(0)) urls.revoke(url)
     element.hidden = files.length === 0
 
@@ -55,6 +56,8 @@ export function createFileList({ reorderable = false, onRemove, onMove, urls }) 
             { class: 'file-meta' },
             h('span', { class: 'file-name', title: file.name }, file.name),
             h('span', { class: 'file-size' }, formatBytes(file.size)),
+            ...(notes.get(file) ?? []).map((note) =>
+              h('span', { class: 'file-note', role: 'note' }, icon('TriangleAlert', 14), note)),
           ),
           h('span', { class: 'file-actions' }, buttons),
         )

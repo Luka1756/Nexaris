@@ -25,6 +25,9 @@ const TYPE_BY_EXTENSION = {
   jpe: 'jpeg',
   gif: 'gif',
   webp: 'webp',
+  avif: 'avif',
+  heic: 'heic',
+  heif: 'heic',
   bmp: 'bmp',
   pdf: 'pdf',
   svg: 'svg',
@@ -43,6 +46,8 @@ const TYPE_NAMES = {
   jpeg: 'JPEG',
   gif: 'GIF',
   webp: 'WebP',
+  avif: 'AVIF',
+  heic: 'HEIC/HEIF',
   bmp: 'BMP',
   pdf: 'PDF',
   svg: 'SVG',
@@ -53,8 +58,10 @@ const TYPE_NAMES = {
   mp4: 'MP4/M4A',
 }
 
-// ISO media brands that mean MP4/M4A. Other brands (HEIC, AVIF...) are not identified.
+// ISO media brands: MP4/M4A, AVIF and HEIC/HEIF images. Other brands are not identified.
 const MP4_BRANDS = new Set(['isom', 'iso2', 'mp41', 'mp42', 'm4a ', 'm4v ', 'avc1', 'dash'])
+const AVIF_BRANDS = new Set(['avif', 'avis'])
+const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'])
 
 export function getExtension(name) {
   const lastSegment = String(name).split(/[\\/]/).pop()
@@ -170,7 +177,12 @@ export function sniffBytes(bytes) {
   if (ascii(bytes, 0, 3) === 'ID3') return 'mp3'
   // MPEG audio frame sync (11 set bits) with a valid layer. Layer 00 is AAC, which is not identified.
   if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 && ((bytes[1] >> 1) & 3) !== 0) return 'mp3'
-  if (ascii(bytes, 4, 8) === 'ftyp') return MP4_BRANDS.has(ascii(bytes, 8, 12)) ? 'mp4' : null
+  if (ascii(bytes, 4, 8) === 'ftyp') {
+    const brand = ascii(bytes, 8, 12)
+    if (AVIF_BRANDS.has(brand)) return 'avif'
+    if (HEIC_BRANDS.has(brand)) return 'heic'
+    return MP4_BRANDS.has(brand) ? 'mp4' : null
+  }
   if (ascii(bytes, 0, 2) === 'BM' && startsWith(bytes, [0, 0, 0, 0], 6)) return 'bmp'
   // The PDF spec allows junk before the header, within the first 1024 bytes.
   if (ascii(bytes, 0, bytes.length).includes('%PDF-')) return 'pdf'

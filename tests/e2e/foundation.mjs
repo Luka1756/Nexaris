@@ -48,12 +48,13 @@ export default createFileWorkflow({
     { id: 'format', type: 'select', label: 'Output format', options: [{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }], default: 'png' },
     { id: 'quality', type: 'range', label: 'Quality', min: 1, max: 100, default: 80, format: (v) => v + '%', showWhen: (v) => v.format === 'jpeg' },
     { id: 'width', type: 'number', label: 'Width (px)', min: 1, max: 200, integer: true, required: true, default: 50 },
-    { id: 'suffix', type: 'text', label: 'Name suffix', default: '-out' },
+    { id: 'suffix', type: 'text', label: 'Name suffix', default: '-out', help: (v) => (v.suffix ? 'Names will end with ' + v.suffix : '') },
     { id: 'slow', type: 'checkbox', label: 'Slow mode (test only)', default: false },
   ],
   runLabel: 'Convert',
   compare: true,
   zipName: 'test-output.zip',
+  inspect: async (file) => (file.name.includes('warn') ? ['Heads up: test warning.'] : []),
   async process(files, settings, { signal, onProgress }) {
     if (settings.suffix === 'FAIL') throw new ToolError('The suffix FAIL is not allowed.')
     return processEach(files, async (file, { onProgress: report }) => {
@@ -68,7 +69,7 @@ export default createFileWorkflow({
         canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
         const mime = settings.format === 'jpeg' ? 'image/jpeg' : 'image/png'
         const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, settings.quality / 100))
-        return { name: outputName(file.name, { extension: settings.format === 'jpeg' ? 'jpg' : 'png', suffix: settings.suffix }), blob }
+        return { name: outputName(file.name, { extension: settings.format === 'jpeg' ? 'jpg' : 'png', suffix: settings.suffix }), blob, notes: file.name.includes('note') ? ['A test note.'] : undefined }
       }
       const text = (await file.text()).toUpperCase()
       if (file.name.includes('pdf')) return { name: outputName(file.name, { extension: 'pdf', suffix: settings.suffix }), blob: new Blob(['%PDF-1.4\\n%%EOF'], { type: 'application/pdf' }) }
@@ -227,7 +228,11 @@ try {
     // keyboard: reach the button with Tab, open the picker with Enter
     await page.locator('.dropzone button').focus()
     check('the Choose button is focused', await page.evaluate(() => document.activeElement?.textContent?.includes('Choose files')))
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Enter')])
+    // Register the listener and wait for a round trip, so file-chooser interception is certainly on before the key press.
+    const chooserPromise = page.waitForEvent('filechooser', { timeout: 10000 })
+    await page.evaluate(() => 0)
+    await page.keyboard.press('Enter')
+    const chooser = await chooserPromise
     check('Enter on "Choose files" opens the file picker', chooser.isMultiple())
     await chooser.setFiles([png('c.png')])
     await page.waitForTimeout(150)
@@ -323,6 +328,27 @@ try {
     await page.locator('.file-item .icon-button[aria-label^=Remove]').click()
     check('removing a file clears the results', (await page.locator('.results:not([hidden])').count()) === 0)
     check('focus stays usable after removing the last file', await page.evaluate(() => document.activeElement?.closest('.dropzone') !== null))
+    await page.context().close()
+  }
+
+  // ── 5b. Shared extras: add-time warnings, result notes, size line, dynamic help ──
+  {
+    const page = await openTool()
+    check('a settings help text can depend on the values', (await page.locator('[data-field=suffix] .field-help').textContent()) === 'Names will end with -out')
+    await page.locator('[data-field=suffix] input').fill('-x')
+    check('and updates as the value changes', (await page.locator('[data-field=suffix] .field-help').textContent()) === 'Names will end with -x')
+    await page.locator('[data-field=suffix] input').fill('-out')
+    await addFiles(page, [png('warn-note.png', 30, 20), png('plain.png', 30, 20)])
+    check('inspect() warnings appear under the file as soon as it is added', (await page.locator('.file-item[data-file-name="warn-note.png"] .file-note').textContent()).includes('Heads up: test warning.'))
+    check('files without a warning have none', (await page.locator('.file-item[data-file-name="plain.png"] .file-note').count()) === 0)
+    await axe(page, 'file warning state')
+    await runAndWait(page)
+    check('output notes appear under the result', (await page.locator('.output-item[data-output-name="warn-note-out.png"] .output-note').textContent()).includes('A test note.'))
+    check('outputs without notes show none', (await page.locator('.output-item[data-output-name="plain-out.png"] .output-note').count()) === 0)
+    const line = await page.locator('.output-item[data-output-name="plain-out.png"] .output-size').textContent()
+    check('each result shows original → converted size and the change', /^\d+ B → \d+ B/.test(line) && /(smaller|larger|about the same)/.test(line), line)
+    await page.locator('.file-item .icon-button[aria-label^="Remove warn-note"]').click()
+    check('removing a file drops its warning', (await page.locator('.file-note').count()) === 0)
     await page.context().close()
   }
 
