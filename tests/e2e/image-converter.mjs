@@ -4,6 +4,7 @@
 import { readFile, rm, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { VIEWPORTS, axeSource, createRecorder, launchBrowser, newPage, serveStatic } from './harness.mjs'
 import { encodeGif } from '../../src/lib/image/gif.js'
 import { sniffBytes } from '../../src/utils/files.js'
@@ -11,7 +12,7 @@ import { formatBytes } from '../../src/utils/format.js'
 import { makePng } from '../helpers/png.js'
 import { readZip } from '../helpers/zip-reader.js'
 
-const DIST = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../dist')
+const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../dist')
 const { check, report } = createRecorder()
 let exitCode = 1
 let scratch
