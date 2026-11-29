@@ -36,7 +36,9 @@ test('resolvePage normalises paths and falls back to not-found', () => {
   assert.equal(resolvePage('/convert/index.html').id, 'convert')
   assert.equal(resolvePage('/nope/').id, 'not-found')
   // A coming-soon tool has no page, so its URL is not-found.
-  assert.equal(resolvePage('/tools/image-converter/').id, 'not-found')
+  assert.equal(resolvePage('/tools/image-to-pdf/').id, 'not-found')
+  // An available tool has its own page.
+  assert.equal(resolvePage('/tools/image-converter/').id, 'image-converter')
 })
 
 test('every icon named in the registry exists in the icon set', async () => {

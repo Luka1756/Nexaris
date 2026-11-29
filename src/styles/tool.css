@@ -712,3 +712,26 @@
   gap: var(--space-3);
   margin-top: var(--space-5);
 }
+
+/* ── Per-file and per-result notes ────────────────────── */
+
+.file-note,
+.output-note {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  margin-top: 0.125rem;
+  color: var(--warning);
+  font-size: 0.8125rem;
+  white-space: normal;
+}
+
+.output-note {
+  color: var(--text-muted);
+}
+
+.file-note svg,
+.output-note svg {
+  flex: none;
+  margin-top: 0.15rem;
+}

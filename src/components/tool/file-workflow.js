@@ -13,10 +13,11 @@
 //     settings: [ ...fields (see settings-panel.js) ],
 //     runLabel: 'Convert',
 //     validateRun(files, settings) {},    // optional: return a message to block running, or ''
+//     inspect(file) {},                   // optional: async, returns [warning] shown under the file once added
 //     compare: false,                     // before/after slider when one image goes in and one comes out
 //     zipName: 'converted-images.zip',
 //     async process(files, settings, { signal, onProgress }) {
-//       // return [{ name, blob }, ...] or { outputs, failures }
+//       // return [{ name, blob, notes?: [text] }, ...] or { outputs, failures }
 //       // throw ToolError('...') for a problem the user should read; call throwIfAborted(signal) between steps
 //     },
 //   })
@@ -27,7 +28,7 @@ import { h } from '../../utils/dom.js'
 import { downloadAsZip, downloadBlob } from '../../utils/download.js'
 import { describeError } from '../../utils/errors.js'
 import { checkFileContents, isLargeFile, validateFiles, describeAccept } from '../../utils/files.js'
-import { describeSizeChange, formatBytes, pluralise } from '../../utils/format.js'
+import { describeSizeChange, formatBytes, pluralise, sizeSummary } from '../../utils/format.js'
 import { createJob } from '../../utils/job.js'
 import { createObjectUrlStore } from '../../utils/object-urls.js'
 import { normaliseResult } from '../../utils/process.js'
@@ -50,6 +51,7 @@ export function createFileWorkflow(config) {
     settings: settingFields = [],
     runLabel = 'Process',
     validateRun = null,
+    inspect = null,
     compare = false,
     zipName = 'nexaris-files.zip',
     hint = '',
@@ -64,6 +66,7 @@ export function createFileWorkflow(config) {
     let results = null // { outputs, failures }
     let zipping = false
     let stale = false
+    const fileNotes = new Map() // File -> [warning]
 
     // ── Pieces ──────────────────────────────────────────────
     const rules = { accept, multiple, maxFileSize, maxFiles }
@@ -163,7 +166,7 @@ export function createFileWorkflow(config) {
       dropzone.setDisabled(running)
       panel.setDisabled(running)
       clearButton.disabled = running
-      if (list) fileList.render(files, { disabled: running })
+      if (list) fileList.render(files, { disabled: running, notes: fileNotes })
       fileCount.hidden = files.length === 0
       fileCount.textContent = `${pluralise(files.length, 'file')} · ${formatBytes(files.reduce((t, f) => t + f.size, 0))}`
       clearButton.hidden = files.length < 2
@@ -173,6 +176,7 @@ export function createFileWorkflow(config) {
 
     function setFiles(next, reason) {
       files = next
+      for (const known of fileNotes.keys()) if (!files.includes(known)) fileNotes.delete(known)
       clearResults()
       job.reset()
       updateRunState()
@@ -191,10 +195,25 @@ export function createFileWorkflow(config) {
       })
       if (accepted.length > 0) {
         setFiles(next)
+        if (inspect) inspectAll(accepted)
         announce(`${pluralise(accepted.length, 'file')} added.`)
       }
     }
     // Declared with function hoisting: dropzone was created with `addFiles` above.
+
+    // Tool-specific checks that need to read the file (for example "this GIF is animated").
+    // They run after the files appear, so adding is never blocked, and a failing check is ignored.
+    async function inspectAll(added) {
+      await Promise.all(added.map(async (file) => {
+        try {
+          const found = await inspect(file)
+          if (found?.length) fileNotes.set(file, found)
+        } catch {
+          // An inspection that fails must not get in the way of the file itself.
+        }
+      }))
+      if (added.some((file) => fileNotes.has(file) && files.includes(file))) updateRunState()
+    }
 
     async function onClearAll() {
       const ok = await confirmDialog({
@@ -291,7 +310,8 @@ export function createFileWorkflow(config) {
           h('div', { class: 'output-preview' }, createOutputPreview(output, resultUrls)),
           h('div', { class: 'output-meta' },
             h('span', { class: 'output-name', title: output.name }, output.name),
-            h('span', { class: 'output-size' }, formatBytes(output.blob.size))),
+            h('span', { class: 'output-size' }, output.source ? sizeSummary(output.source.size, output.blob.size) : formatBytes(output.blob.size)),
+            ...(output.notes ?? []).map((note) => h('span', { class: 'output-note' }, icon('Info', 14), note))),
           h('button', { type: 'button', class: 'button button-secondary', onClick: () => downloadBlob(output.blob, output.name) },
             icon('Download', 18), 'Download', h('span', { class: 'sr-only' }, ` ${output.name}`))))))
       if (outputs.length > 1) {

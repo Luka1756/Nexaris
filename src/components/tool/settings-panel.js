@@ -8,7 +8,7 @@ import { h } from '../../utils/dom.js'
  *   { id, type: 'number',   label, min?, max?, step?, default?, required?, unit? }
  *   { id, type: 'text',     label, default?, required?, placeholder?, maxLength? }
  *   { id, type: 'checkbox', label, default }
- * Every field may also have: help (text under the field), showWhen(values) (hide it otherwise, and
+ * Every field may also have: help (text under the field, or a function of the values returning text), showWhen(values) (hide it otherwise, and
  * skip its validation), validate(value, values) (return an error message or ''/null).
  *
  * Returns { element, getValues(), isValid(), validate(), setDisabled(bool) }.
@@ -63,6 +63,11 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
       const target = row.control.matches?.('input, select') ? row.control : row.control.querySelector('input')
       if (show) target.setAttribute('aria-invalid', 'true')
       else target.removeAttribute('aria-invalid')
+      if (typeof field.help === 'function') {
+        const text = visible ? field.help(all) : ''
+        row.help.textContent = text
+        row.help.hidden = !text
+      }
       if (field.type === 'range') row.output.textContent = (field.format ?? String)(all[field.id])
     }
     return errors
@@ -122,7 +127,9 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
     }
 
     const error = h('p', { id: errorId, class: 'field-error', hidden: true })
-    const help = field.help ? h('p', { id: helpId, class: 'field-help' }, field.help) : null
+    const help = field.help
+      ? h('p', { id: helpId, class: 'field-help' }, typeof field.help === 'function' ? '' : field.help)
+      : null
     const wrapper =
       field.type === 'checkbox'
         ? h('div', { class: 'field field-check', dataset: { field: field.id } }, control, labelNode, help, error)
@@ -135,7 +142,7 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
             help,
             error,
           )
-    rows.set(field.id, { wrapper, control, error, output })
+    rows.set(field.id, { wrapper, control, error, output, help })
     return wrapper
   }
 

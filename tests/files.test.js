@@ -104,7 +104,10 @@ test('sniffBytes recognises common formats', () => {
   assert.equal(sniffBytes(b(0xff, 0xfb, 0x90, 0x00)), 'mp3')
   assert.equal(sniffBytes(b(0xff, 0xf1, 0x50, 0x80)), null) // AAC ADTS, not identified
   assert.equal(sniffBytes(text('\0\0\0\x18ftypisom')), 'mp4')
-  assert.equal(sniffBytes(text('\0\0\0\x18ftypheic')), null)
+  assert.equal(sniffBytes(text('\0\0\0\x18ftypheic')), 'heic')
+  assert.equal(sniffBytes(text('\0\0\0\x18ftypavif')), 'avif')
+  assert.equal(sniffBytes(text('\0\0\0\x18ftypavis')), 'avif')
+  assert.equal(sniffBytes(text('\0\0\0\x18ftypqt  ')), null)
   assert.equal(sniffBytes(Uint8Array.from([0x42, 0x4d, 1, 2, 3, 4, 0, 0, 0, 0])), 'bmp')
   assert.equal(sniffBytes(text('junk\n%PDF-1.7\n')), 'pdf')
   assert.equal(sniffBytes(text('\uFEFF<?xml version="1.0"?><svg xmlns="x"></svg>')), 'svg')
@@ -131,4 +134,13 @@ test('checkFileContents skips when no identifiable types are accepted', async ()
 test('checkFileContents accepts jpg files with .jpeg/.jpg naming', async () => {
   const jpeg = file('p.jpg', [0xff, 0xd8, 0xff, 0xe0, 0, 0])
   assert.equal((await checkFileContents([jpeg], images)).accepted.length, 1)
+})
+
+test('checkFileContents names a HEIC file that is not accepted, and accepts AVIF when listed', async () => {
+  const heic = file('photo.png', Array.from(new TextEncoder().encode('\0\0\0\x18ftypheic')))
+  const avif = file('photo.avif', Array.from(new TextEncoder().encode('\0\0\0\x18ftypavif')))
+  const rules = { extensions: ['png', 'avif'], label: 'PNG or AVIF images' }
+  const { accepted, rejected } = await checkFileContents([heic, avif], rules)
+  assert.deepEqual(accepted.map((f) => f.name), ['photo.avif'])
+  assert.match(rejected[0].message, /HEIC\/HEIF/)
 })

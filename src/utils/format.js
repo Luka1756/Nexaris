@@ -21,3 +21,9 @@ export function describeSizeChange(before, after) {
 
 /** pluralise(1, 'file') -> "1 file", pluralise(3, 'file') -> "3 files". */
 export const pluralise = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+/** "1.2 MB → 640 KB · 47% smaller" for a file before and after processing. */
+export function sizeSummary(before, after) {
+  const change = describeSizeChange(before, after)
+  return `${formatBytes(before)} → ${formatBytes(after)}${change ? ` · ${change}` : ''}`
+}
