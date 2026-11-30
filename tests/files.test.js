@@ -144,3 +144,54 @@ test('checkFileContents names a HEIC file that is not accepted, and accepts AVIF
   assert.deepEqual(accepted.map((f) => f.name), ['photo.avif'])
   assert.match(rejected[0].message, /HEIC\/HEIF/)
 })
+
+// ── AVIF files that use the generic HEIF brand ──────────
+
+// An ISO media "ftyp" box: size, "ftyp", major brand, minor version, then the compatible brands.
+function ftypBox(major, compatible = []) {
+  const bytes = new Uint8Array(16 + compatible.length * 4)
+  new DataView(bytes.buffer).setUint32(0, bytes.length)
+  const write = (offset, text) => [...text].forEach((c, i) => { bytes[offset + i] = c.charCodeAt(0) })
+  write(4, 'ftyp')
+  write(8, major)
+  compatible.forEach((brand, i) => write(16 + i * 4, brand))
+  return bytes
+}
+
+test('an AVIF whose major brand is mif1 is AVIF, not HEIC, when it lists avif as a compatible brand', () => {
+  assert.equal(sniffBytes(ftypBox('mif1', ['avif', 'miaf', 'mif1'])), 'avif')
+  assert.equal(sniffBytes(ftypBox('mif1', ['mif1', 'miaf', 'avis'])), 'avif')
+  assert.equal(sniffBytes(ftypBox('msf1', ['avis'])), 'avif')
+})
+
+test('mif1 files without an AVIF brand are still HEIC, and other brands are unchanged', () => {
+  assert.equal(sniffBytes(ftypBox('mif1', ['heic', 'mif1'])), 'heic')
+  assert.equal(sniffBytes(ftypBox('mif1')), 'heic')
+  assert.equal(sniffBytes(ftypBox('mif1', ['miaf'])), 'heic')
+  assert.equal(sniffBytes(ftypBox('heic', ['mif1', 'heic'])), 'heic')
+  assert.equal(sniffBytes(ftypBox('avif', ['mif1', 'heic'])), 'avif', 'a major brand of avif always wins')
+  assert.equal(sniffBytes(ftypBox('isom', ['avif'])), 'mp4', 'only the generic HEIF brands look at the compatible list')
+  assert.equal(sniffBytes(ftypBox('qt  ', ['avif'])), null)
+})
+
+test('brand lists that are cut short or lie about their size do not confuse sniffing', () => {
+  const box = ftypBox('mif1', ['miaf', 'avif'])
+  assert.equal(sniffBytes(box.subarray(0, 20)), 'heic', 'the avif brand was cut off')
+  assert.equal(sniffBytes(box.subarray(0, 24)), 'avif')
+  const lying = Uint8Array.from(box)
+  new DataView(lying.buffer).setUint32(0, 0x7fffffff)
+  assert.equal(sniffBytes(lying), 'avif', 'a huge size field is limited to the bytes we have')
+  const tiny = Uint8Array.from(box)
+  new DataView(tiny.buffer).setUint32(0, 8)
+  assert.equal(sniffBytes(tiny), 'heic', 'a size field too small to hold brands lists none')
+})
+
+test('an AVIF file with a mif1 major brand is accepted where AVIF is accepted, and a real HEIC is still refused', async () => {
+  const avif = file('photo.avif', Array.from(ftypBox('mif1', ['avif', 'miaf', 'mif1'])))
+  const heic = file('photo.avif', Array.from(ftypBox('mif1', ['heic', 'mif1'])))
+  const rules = { extensions: ['png', 'avif'], label: 'PNG or AVIF images' }
+  const { accepted, rejected } = await checkFileContents([avif, heic], rules)
+  assert.deepEqual(accepted, [avif])
+  assert.equal(rejected.length, 1)
+  assert.match(rejected[0].message, /looks like a HEIC\/HEIF file/)
+})

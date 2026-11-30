@@ -65,22 +65,38 @@ export function createComparison({ before, after, urls }) {
   slider.addEventListener('input', update)
   update()
 
-  beforeImg.addEventListener('load', () => {
-    if (beforeImg.naturalWidth && beforeImg.naturalHeight) {
-      stage.style.aspectRatio = `${beforeImg.naturalWidth} / ${beforeImg.naturalHeight}`
+  const setAspectRatio = (img) => {
+    if (img.naturalWidth && img.naturalHeight) {
+      stage.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`
     }
-  })
+  }
+  beforeImg.addEventListener('load', () => setAspectRatio(beforeImg))
 
-  return h(
-    'figure',
-    { class: 'compare' },
-    stage,
-    slider,
-    h(
-      'figcaption',
-      { class: 'compare-captions' },
-      h('span', {}, `Before: ${before.label}`),
-      h('span', {}, `After: ${after.label}`),
-    ),
+  const captions = h(
+    'figcaption',
+    { class: 'compare-captions' },
+    h('span', {}, `Before: ${before.label}`),
+    h('span', {}, `After: ${after.label}`),
   )
+
+  // A browser cannot always display the original (HEIC, TIFF, or a format it can convert but not show) or,
+  // in principle, the result. A slider over a broken image is useless, so show the side that works on its
+  // own, without the divider, and say which side is missing.
+  let unavailable = false
+  const showOnly = (shown, missingLabel) => {
+    if (unavailable) return
+    unavailable = true
+    stage.classList.add('compare-single')
+    shown.classList.remove('compare-after')
+    for (const img of [beforeImg, afterImg]) if (img !== shown) img.remove()
+    handle.remove()
+    slider.hidden = true
+    setAspectRatio(shown)
+    shown.addEventListener('load', () => setAspectRatio(shown))
+    captions.append(h('span', { class: 'compare-note', role: 'note' }, `This browser can't display the ${missingLabel} image, so only the ${shown === afterImg ? 'result' : 'original'} is shown.`))
+  }
+  beforeImg.addEventListener('error', () => showOnly(afterImg, 'original'))
+  afterImg.addEventListener('error', () => showOnly(beforeImg, 'result'))
+
+  return h('figure', { class: 'compare' }, stage, slider, captions)
 }

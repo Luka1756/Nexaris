@@ -6,7 +6,7 @@ Every tool shares one page shell and, for tools that take files in and produce f
 
 1. **Tool page shell** (`src/components/tool-page.js`, `src/pages/tool.js`): breadcrumb, title, description, privacy note, favourite button, workspace, and help (steps, FAQ, notes) from the registry. The tool's code is loaded lazily from `src/tools/<category>/<id>.js` (`src/tools/modules.js` + `src/tools/loader.js`), so each tool is its own chunk.
 2. **File workflow** (`src/components/tool/file-workflow.js`) for the 12 file-based tools: drop zone, validation, file list, settings, run, progress, cancel, results, previews, downloads.
-3. **Reusable pieces** (`src/components/tool/`): `dropzone`, `file-list`, `settings-panel`, `preview` (output previews and the before/after comparison), `confirm-dialog`. The Create tools (QR, gradient, palette) can use the shell and the settings panel without the file workflow.
+3. **Reusable pieces** (`src/components/tool/`): `dropzone`, `file-list`, `settings-panel`, `preview` (output previews and the before/after comparison; if the browser cannot display the original, only the result is shown with a note), `file-list` (thumbnails fall back to a file icon when an image cannot be displayed), `confirm-dialog`. The Create tools (QR, gradient, palette) can use the shell and the settings panel without the file workflow.
 4. **Pure utilities** (`src/utils/`, unit tested): `files` (validation and content sniffing), `filenames`, `format`, `zip`, `job` (run state machine), `process`, `errors`, `download`, `object-urls`.
 
 ## Adding a tool

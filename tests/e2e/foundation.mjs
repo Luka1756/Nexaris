@@ -61,6 +61,15 @@ export default createFileWorkflow({
       if (file.name.includes('bad')) throw new ToolError('This file is not valid.')
       if (file.name.includes('crash')) throw new Error('internal secret detail')
       if (settings.slow) for (let i = 1; i <= 5; i++) { await delay(250, signal); report(i / 5) }
+      if (file.name.includes('undisplayable')) {
+        // Claims to be an image but the browser cannot show it; the result is a real, small PNG.
+        const small = document.createElement('canvas')
+        small.width = 12
+        small.height = 6
+        small.getContext('2d').fillRect(0, 0, 12, 6)
+        const made = await new Promise((resolve) => small.toBlob(resolve, 'image/png'))
+        return { name: outputName(file.name, { extension: 'png', suffix: settings.suffix }), blob: made }
+      }
       if (file.type.startsWith('image/')) {
         const bitmap = await createImageBitmap(file)
         const canvas = document.createElement('canvas')
@@ -292,6 +301,27 @@ try {
   }
 
   // ── 5. Processing, results, downloads, recents ────────────────────
+  {
+    // An image the browser cannot display: the file list shows an icon, and the comparison shows the result alone
+    const page = await openTool()
+    await addFiles(page, [png('fine.png', 30, 10), { name: 'undisplayable.png', mimeType: 'image/png', buffer: Buffer.from('this is not really an image') }])
+    await page.waitForTimeout(400)
+    const fine = page.locator('.file-item[data-file-name="fine.png"]')
+    const broken = page.locator('.file-item[data-file-name="undisplayable.png"]')
+    check('a displayable image keeps its thumbnail', (await fine.locator('img.file-thumb').count()) === 1 && (await fine.locator('.file-icon').count()) === 0)
+    check('an image the browser cannot display shows a file icon instead of a broken image', (await broken.locator('.file-icon').count()) === 1 && (await broken.locator('img').count()) === 0)
+    check('the fallback icon keeps the layout (same box as a thumbnail)', await broken.locator('.file-icon').evaluate((el) => { const r = el.getBoundingClientRect(); return r.width === 40 && r.height === 40 }))
+    await page.locator('.file-item[data-file-name="fine.png"] .icon-button[aria-label^=Remove]').click()
+    await runAndWait(page)
+    check('comparison with an undisplayable original shows the result alone', (await page.locator('.compare-stage.compare-single').count()) === 1 && (await page.locator('.compare-img').count()) === 1)
+    check('the divider and its slider are not offered then', (await page.locator('.compare-slider').isHidden()) && (await page.locator('.compare-handle').count()) === 0)
+    check('the remaining image is really displayed', await page.locator('.compare-img').evaluate((img) => img.complete && img.naturalWidth === 12))
+    const note = await page.locator('.compare-note').textContent()
+    check('the page says the original cannot be displayed', /can't display the original image, so only the result is shown/.test(note), note)
+    check('no page errors from the fallback', page.errors.filter((e) => !/Failed to load resource/.test(e)).length === 0, page.errors.join('|'))
+    await axe(page, 'comparison fallback (light)')
+    await page.context().close()
+  }
   {
     const page = await openTool()
     check('no recents before any run', (await page.evaluate(() => localStorage.getItem('nexaris:recents'))) === null)

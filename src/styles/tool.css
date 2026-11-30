@@ -660,6 +660,10 @@
   clip-path: inset(0 0 0 var(--compare-position));
 }
 
+.compare-note {
+  flex-basis: 100%;
+}
+
 .compare-handle {
   position: absolute;
   top: 0;

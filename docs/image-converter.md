@@ -6,15 +6,28 @@ Code: `src/tools/convert/image-converter.js` (UI wiring) and `src/lib/image/` (l
 
 | File | Purpose |
 |---|---|
-| `formats.js` | The five formats: extension, MIME type, lossy or not, what transparency they can store |
+| `formats.js` | The one description of every image format: labels, extensions, MIME type, lossy or not, transparency, whether it is probed or always available, probe samples, help text. Also the image types we only recognise (HEIC, BMP, SVG). Everything else reads from here |
 | `capabilities.js` | Works out which formats this browser can decode and encode (probes are injected, so it is testable) |
-| `browser.js` | The real probes, canvas and `createImageBitmap` |
-| `convert.js` | Decode, draw, check transparency, encode, verify; batch conversion with unique names |
+| `browser.js` | The real probes, and the real surface (a canvas) and `createImageBitmap` |
+| `pipeline.js` | The two shared stages, `decodeToSurface` and `encodeSurface` (see below) |
+| `convert.js` | `convertImage` (decode then encode) and batch conversion with unique names |
 | `gif.js` | A small still-image GIF encoder (browsers cannot encode GIF). Two passes over the image in bands, with streaming LZW, so it never holds the whole image |
 | `animation.js` | Detects animated GIF, WebP and APNG without reading whole files |
 | `transparency.js` | Finds transparent pixels in bands, without copying the whole image |
 | `settings.js` | Builds the settings fields from the detected capabilities |
 | `inspect.js` | Warnings shown when a file is added |
+
+## The pipeline
+
+Every image tool is "decode, do something to the picture, encode". `pipeline.js` has the two ends so tools do not repeat them:
+
+- `decodeToSurface(file, env, { capabilities, signal, onProgress, size, region })` detects animation, decodes, draws the image onto a new surface and releases the bitmap. It returns the surface and what it learned (`width`, `height`, `type`, `animated`, `notes`). `size` and `region` choose the surface size and which part of the image goes where.
+- `encodeSurface(surface, { format, quality, background, capabilities, signal, onProgress }, env)` checks transparency, fills the JPG background, encodes (the browser's `toBlob`, or our GIF encoder), verifies the result's first bytes and returns `{ blob, width, height, notes }`. It never releases the surface, so one surface can be encoded more than once.
+- `convertImage` is just the two in a row, plus the "already this format" note. Its public API did not change.
+
+A future tool puts its own step between the two calls: make a second surface, draw the first into it (`drawSurface` with a region), encode that. The caller owns every surface it gets or creates and must `release()` it (use `try/finally`). Each stage reports progress from 0 to 1; `convertImage` maps decoding to the first 45%.
+
+The injected `env` (`decode`, `createSurface`, `yieldToUI`) is unchanged. A surface has `width`, `height`, `drawImage(source, region?)`, `drawSurface(other, region?)`, `fillBehind`, `readRows`, `toBlob` and `release`. A region is `{ sx, sy, sw, sh, dx, dy, dw, dh }`; any field left out defaults to the whole source or the whole surface, and no region means "natural size, top left". Scaling by drawing is the browser's own smoothing; no resize, crop, rotate or adjust operations exist yet. At the edge of a scaled region the browser can blend in neighbouring source pixels.
 
 ## How it handles the awkward parts
 
@@ -36,5 +49,6 @@ Code: `src/tools/convert/image-converter.js` (UI wiring) and `src/lib/image/` (l
 - The canvas holds the full image in memory for every format, so the practical size limit is set by the browser's canvas limits and available memory, not by Nexaris.
 - Canvas size limits vary by browser (Safari on iOS is the strictest). An image the browser cannot draw is reported as too large.
 - Animation is not preserved or created.
-- HEIC/HEIF, BMP, TIFF and SVG inputs are not accepted.
+- HEIC/HEIF, BMP, TIFF and SVG inputs are not accepted. They are recognised by their bytes, so a renamed file gets a clear message.
+- Files that the browser cannot show in the file list or the before/after comparison get a file icon, or the result alone with a note, instead of a broken image.
 - Lossy re-encoding (for example JPG to JPG) loses quality again; the result says when a file was already in the chosen format.

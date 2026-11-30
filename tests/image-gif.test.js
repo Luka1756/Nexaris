@@ -3,12 +3,7 @@ import assert from 'node:assert/strict'
 import { encodeGif } from '../src/lib/image/gif.js'
 import { ToolError } from '../src/utils/errors.js'
 import { pixelAt, readGif } from './helpers/gif-reader.js'
-
-const fromPixels = (w, h, fn) => {
-  const data = new Uint8ClampedArray(w * h * 4)
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(fn(x, y), (y * w + x) * 4)
-  return { width: w, height: h, data }
-}
+import { fromPixels } from './helpers/pixels.js'
 
 test('encodes a valid GIF89a header with the right size', () => {
   const { bytes } = encodeGif(fromPixels(7, 3, () => [10, 20, 30, 255]))
