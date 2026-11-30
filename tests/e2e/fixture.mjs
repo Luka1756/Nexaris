@@ -46,9 +46,9 @@ try {
   const page = await newPage(await browser.newContext({ viewport: VIEWPORTS.desktop }))
   await page.goto(site.url + '/')
   await page.waitForSelector('#popular .tool-card')
-  // The real site already has one available tool (Image Converter); the fixture makes Image to PDF the second.
+  // The real site already has two available tools (Image Converter, Image Resizer); the fixture makes Image to PDF the third.
   const hrefs = await page.locator('#popular .tool-card-title a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
-  check('a tool that becomes available turns into a link', JSON.stringify(hrefs) === '["/tools/image-converter/","/tools/image-to-pdf/"]', hrefs.join())
+  check('a tool that becomes available turns into a link', JSON.stringify(hrefs) === '["/tools/image-converter/","/tools/image-to-pdf/","/tools/image-resizer/"]', hrefs.join())
   check('available tool has no Coming soon badge', (await page.locator('.tool-card', { hasText: 'Image to PDF' }).locator('.badge').count()) === 0)
   check('category count reflects both available tools', (await page.locator('.category-count').first().textContent()).endsWith('2 available'))
   check('no Recently used section before any use', !(await page.locator('#recent-heading').isVisible()))
