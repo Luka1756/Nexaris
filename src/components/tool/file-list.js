@@ -22,11 +22,16 @@ export function createFileList({ reorderable = false, onRemove, onMove, urls }) 
     list.replaceChildren(
       ...files.map((file, index) => {
         const isImage = file.type.startsWith('image/') && file.size <= THUMBNAIL_MAX_BYTES
-        let visual = h('span', { class: 'file-icon' }, icon('File', 20))
+        const fileIcon = () => h('span', { class: 'file-icon' }, icon('File', 20))
+        let visual = fileIcon()
         if (isImage) {
           const url = urls.create(file)
           thumbnails.push(url)
-          visual = h('img', { class: 'file-thumb', src: url, alt: '', loading: 'lazy', decoding: 'async' })
+          visual = h('img', {
+            class: 'file-thumb', src: url, alt: '', loading: 'lazy', decoding: 'async',
+            // The browser cannot show every image type it is given (HEIC, TIFF, a damaged file): show the file icon instead of a broken image.
+            onError: (event) => event.currentTarget.replaceWith(fileIcon()),
+          })
         }
         const buttons = []
         if (reorderable && files.length > 1) {

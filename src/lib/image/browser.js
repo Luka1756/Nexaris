@@ -3,13 +3,6 @@
 
 import { sniffBytes } from '../../utils/files.js'
 
-// Tiny valid images (2 x 1 pixels) used only to ask the browser "can you open this format?".
-const DECODE_SAMPLES = {
-  webp: 'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAEAAQAcJaQAA3AA/v3AgAA=',
-  avif:
-    'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADybWV0YQAAAAAAAAAoaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAGxpYmF2aWYAAAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABGgAAAB0AAAAoaWluZgAAAAAAAQAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAamlwcnAAAABLaXBjbwAAABRpc3BlAAAAAAAAAAIAAAACAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQ0MAAAAABNjb2xybmNseAACAAIAAYAAAAAXaXBtYQAAAAAAAAABAAEEAQKDBAAAACVtZGF0EgAKCBgANogQEAwgMg8f8D///8WfhwB8+ErK42A=',
-}
-
 function base64ToBlob(base64, type) {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
@@ -37,8 +30,23 @@ export function createBrowserEnv() {
       canvas.height = height
       const context = canvas.getContext('2d', { willReadFrequently: true })
       if (!context) throw new Error('No 2D canvas')
-      return {
-        drawImage: (bitmap) => context.drawImage(bitmap, 0, 0),
+
+      // Without a region the source is drawn at its own size in the top left corner. With one, take
+      // (sx, sy, sw, sh) from the source and put it at (dx, dy, dw, dh); omitted fields default to the
+      // whole source and the whole surface.
+      const draw = (source, region) => {
+        if (!region) return context.drawImage(source, 0, 0)
+        const { sx = 0, sy = 0, sw = source.width - sx, sh = source.height - sy } = region
+        const { dx = 0, dy = 0, dw = width - dx, dh = height - dy } = region
+        return context.drawImage(source, sx, sy, sw, sh, dx, dy, dw, dh)
+      }
+
+      const surface = {
+        width,
+        height,
+        canvas,
+        drawImage: draw,
+        drawSurface: (other, region) => draw(other.canvas, region),
         fillBehind(css) {
           context.globalCompositeOperation = 'destination-over'
           context.fillStyle = css
@@ -48,10 +56,12 @@ export function createBrowserEnv() {
         readRows: (y, rows) => context.getImageData(0, y, width, rows).data,
         toBlob: (mime, quality) => new Promise((resolve) => canvas.toBlob(resolve, mime, quality)),
         release() {
+          // Shrinking the canvas frees its pixel memory straight away; doing it twice is harmless.
           canvas.width = 0
           canvas.height = 0
         },
       }
+      return surface
     },
 
     yieldToUI: () => new Promise((resolve) => setTimeout(resolve, 0)),
@@ -68,7 +78,7 @@ export function createBrowserEnv() {
     },
 
     async canDecode(format) {
-      const sample = DECODE_SAMPLES[format.id]
+      const sample = format.decodeSample
       if (!sample) return true
       const bitmap = await createImageBitmap(base64ToBlob(sample, format.mime))
       bitmap.close()

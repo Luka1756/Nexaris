@@ -5,13 +5,11 @@
 //   env.canDecode(format)  Promise<boolean>  can the browser open files of this format?
 // src/lib/image/browser.js supplies the real ones; tests supply fakes.
 //
-// PNG, JPG and GIF are read by every browser that runs this site, so they are not probed.
-// GIF is written by our own encoder (browsers cannot encode GIF), so it is always available.
+// Which formats are probed and which are assumed is stated per format in formats.js
+// (`encode` and `decode` are 'always' or 'probe'). For example GIF is written by our own encoder, so
+// it is always available.
 
 import { FORMATS } from './formats.js'
-
-const ALWAYS_DECODED = ['png', 'jpeg', 'gif']
-const ALWAYS_ENCODED = ['png', 'gif']
 
 async function attempt(check, format) {
   try {
@@ -25,8 +23,8 @@ export async function detectCapabilities(env) {
   const encode = {}
   const decode = {}
   for (const format of FORMATS) {
-    encode[format.id] = ALWAYS_ENCODED.includes(format.id) || (await attempt(env.canEncode, format))
-    decode[format.id] = ALWAYS_DECODED.includes(format.id) || (await attempt(env.canDecode, format))
+    encode[format.id] = format.encode === 'always' || (await attempt(env.canEncode, format))
+    decode[format.id] = format.decode === 'always' || (await attempt(env.canDecode, format))
   }
   return { encode, decode }
 }

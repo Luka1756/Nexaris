@@ -4,19 +4,8 @@ import { BAND_PIXELS, bandRowsFor, encodeGif, encodeGifBanded } from '../src/lib
 import { convertImage } from '../src/lib/image/convert.js'
 import { isAbortError } from '../src/utils/errors.js'
 import { pixelAt, readGif } from './helpers/gif-reader.js'
-
-// Deterministic noisy image: forces colour reduction and long LZW runs of varied codes.
-const noise = (x, y) => {
-  let s = (x * 73856093) ^ (y * 19349663)
-  s = Math.imul(s ^ (s >>> 13), 1274126177)
-  return [s & 255, (s >>> 8) & 255, (s >>> 16) & 255, y % 7 === 0 && x % 5 === 0 ? 0 : 255]
-}
-const rowsOf = (w, fn) => (y, rows) => {
-  const data = new Uint8ClampedArray(w * rows * 4)
-  for (let r = 0; r < rows; r++) for (let x = 0; x < w; x++) data.set(fn(x, y + r), (r * w + x) * 4)
-  return data
-}
-const whole = (w, h, fn) => rowsOf(w, fn)(0, h)
+import { fakeEnv, file, readsOf } from './helpers/fake-image-env.js'
+import { noise, rowsOf, whole } from './helpers/pixels.js'
 
 test('output does not depend on the band size', () => {
   const [w, h] = [37, 53]
@@ -128,55 +117,26 @@ test('cancelling stops the encode at the next band with an abort error', async (
 
 test('convert: cancelling mid-GIF rejects with an abort error and still releases the canvas', async () => {
   const controller = new AbortController()
-  const calls = []
-  const w = 1000
-  const env = {
-    async decode() {
-      return { width: w, height: 2200000, close: () => calls.push('bitmap.close') } // > 1 band
-    },
-    createSurface(sw, sh) {
-      return {
-        drawImage() {},
-        fillBehind() {},
-        readRows(y, rows) {
-          calls.push(`read:${y}:${rows}`)
-          if (calls.filter((c) => c.startsWith('read:')).length > 2) controller.abort()
-          return new Uint8ClampedArray(sw * rows * 4).fill(255)
-        },
-        async toBlob() { throw new Error('not used for GIF') },
-        release: () => calls.push('release'),
-      }
-    },
-    yieldToUI: async () => {},
-  }
-  await assert.rejects(
-    convertImage(new File([new Uint8Array(8)], 'a.png'), { format: 'gif', signal: controller.signal }, env),
-    isAbortError,
-  )
-  assert.ok(calls.includes('release'))
-  assert.ok(calls.includes('bitmap.close'))
+  // 60 million pixels (58 bands): far more than the test will ever read. The first pixel is semi-transparent,
+  // so the transparency scan ends at once and the cancel lands inside the GIF encoder's own bands.
+  const env = fakeEnv({
+    width: 1000,
+    height: 60000,
+    pixels: (x, y) => (x === 0 && y === 0 ? [1, 2, 3, 128] : [255, 255, 255, 255]),
+    onRead: () => { if (readsOf(env).length > 3) controller.abort() },
+  })
+  await assert.rejects(convertImage(file('a.png'), { format: 'gif', signal: controller.signal }, env), isAbortError)
+  assert.ok(env.surfaces.every((surface) => surface.released))
+  assert.equal(env.calls.filter((c) => c === 'bitmap.close').length, 1)
+  assert.ok(readsOf(env).some(([, rows]) => rows === bandRowsFor(1000)), 'the cancel happened among the encoder bands')
+  assert.equal(readsOf(env).length, 4, 'no further bands were read after cancelling')
 })
 
 test('convert: every GIF read is a band, never the whole tall image', async () => {
   const [w, h] = [1000, 2600] // 2.6 million pixels
-  const reads = []
-  const env = {
-    async decode() { return { width: w, height: h, close() {} } },
-    createSurface() {
-      return {
-        drawImage() {},
-        fillBehind() {},
-        readRows(y, rows) {
-          reads.push(rows)
-          return new Uint8ClampedArray(w * rows * 4).fill(200)
-        },
-        async toBlob() { throw new Error('unused') },
-        release() {},
-      }
-    },
-    yieldToUI: async () => {},
-  }
-  const result = await convertImage(new File([new Uint8Array(8)], 'big.png'), { format: 'gif' }, env)
+  const env = fakeEnv({ width: w, height: h, pixels: () => [200, 200, 200, 255] })
+  const result = await convertImage(file('big.png'), { format: 'gif' }, env)
+  const reads = readsOf(env).map(([, rows]) => rows)
   assert.ok(reads.every((rows) => rows * w <= BAND_PIXELS), 'no read exceeds one band')
   assert.ok(!reads.includes(h))
   const gif = readGif(new Uint8Array(await result.blob.arrayBuffer()))

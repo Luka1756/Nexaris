@@ -21,6 +21,7 @@ const CONTENT_TYPES = {
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain',
   '.xml': 'application/xml',
+  '.wasm': 'application/wasm', // WebAssembly.instantiateStreaming refuses any other type
 }
 
 /**
@@ -43,8 +44,10 @@ export async function serveStatic(root) {
       response.writeHead(200, { 'Content-Type': CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream' })
       response.end(await readFile(file))
     } catch {
-      response.writeHead(404, { 'Content-Type': CONTENT_TYPES['.html'] })
-      response.end(await readFile(path.join(root, '404.html')))
+      // A root without a 404.html (a plain folder of source files) still answers with a plain 404.
+      const page = await readFile(path.join(root, '404.html')).catch(() => null)
+      response.writeHead(404, { 'Content-Type': page ? CONTENT_TYPES['.html'] : 'text/plain' })
+      response.end(page ?? 'Not found')
     }
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))

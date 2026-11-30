@@ -45,17 +45,25 @@ All use a small static server (`tests/e2e/harness.mjs`) that behaves like produc
 
 Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite, help, FAQ); drop zone (browse, synthetic drag and drop, drop outside the zone, keyboard file picker); validation messages (type, empty, size, content, duplicate, count, single-file replace); settings (conditional fields, inline errors, blocked run); run, results, individual downloads (name and bytes), ZIP download (read back and checked with `unzip -t`), before/after slider by keyboard, previews, partial and total failures, generic error text, progress, cancel, locked controls, double-run guard, stale results, recents recorded only on success, reorder, confirm dialog, large-file note, responsive layout at 320/375/768/1280 px and axe in light and dark.
 
+### Shared test helpers
+
+- `tests/helpers/fake-image-env.js`: `fakeEnv()`, a pretend browser for the image pipeline (records calls, hooks for aborting mid-way), plus `file`, `caps`, `sniffBlob`, `readsOf`. Use it for any test of decoding, encoding or a tool built on the pipeline.
+- `tests/helpers/pixels.js`: `fromPixels`, `rowsOf`, `whole`, `noise` for building RGBA data.
+- `tests/helpers/png.js`, `gif-reader.js`, `zip-reader.js`: make and read real files.
+- `tests/e2e/image-kit.mjs`: `createImageKit()` for browser tests of image tools (make images with the browser, decode results, open a tool, add files, convert, download, axe).
+- Paths in tests use `fileURLToPath`, never `URL.pathname` (guarded by `tests/e2e-paths.test.js`), so the suite runs on Windows.
+
 ### Baseline
 
-Recorded 2026-11-29 on Chrome 153, Node 22, for the Image Converter branch:
+Recorded 2026-11-30 on Chrome 153, Node 22, for the Batch 1 foundation branch:
 
 | Suite | Result |
 |---|---|
-| Unit tests | 141 passed, 0 failed |
+| Unit tests | 187 passed, 0 failed |
 | Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
-| Foundation tests (`foundation.mjs`) | 182 passed, 0 failed |
-| Image Converter tests (`image-converter.mjs`) | 132 passed, 0 failed |
+| Foundation tests (`foundation.mjs`) | 191 passed, 0 failed |
+| Image Converter tests (`image-converter.mjs`) | 138 passed, 0 failed |
 
 The Chrome used here cannot encode AVIF, so AVIF output is covered by unit tests with a fake encoder, and the browser test checks that the option is correctly not offered. In a browser that can encode AVIF the same test converts to AVIF and decodes the result.
 

@@ -1,17 +1,9 @@
 // The converter's settings, built from what this browser can actually do.
 
 import { encodableFormats, unavailableFormats } from './capabilities.js'
-import { isLossy } from './formats.js'
+import { getFormat, isLossy } from './formats.js'
 
 export const DEFAULT_QUALITY = 85
-
-const FORMAT_HINTS = {
-  png: 'Lossless and keeps transparency. Files can be large for photos.',
-  jpeg: 'Small files for photos and works almost everywhere. It cannot store transparency.',
-  webp: 'Small files and keeps transparency. Supported by current browsers and most apps.',
-  avif: 'Very small files and keeps transparency, but not every app can open AVIF yet.',
-  gif: 'A still image with at most 256 colours and on/off transparency. Animation is not created.',
-}
 
 const joinLabels = (formats) => formats.map((format) => format.label).join(', ')
 
@@ -30,7 +22,7 @@ export function buildSettingFields(capabilities) {
       default: preferred.id,
       help: (values) =>
         [
-          FORMAT_HINTS[values.format],
+          getFormat(values.format)?.hint,
           missing.length > 0 ? `${joinLabels(missing)} output is not available in this browser.` : '',
         ]
           .filter(Boolean)

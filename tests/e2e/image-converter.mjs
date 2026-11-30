@@ -5,9 +5,10 @@ import { readFile, rm, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { VIEWPORTS, axeSource, createRecorder, launchBrowser, newPage, serveStatic } from './harness.mjs'
+import { VIEWPORTS, createRecorder, launchBrowser, newPage, serveStatic } from './harness.mjs'
+import { createImageKit } from './image-kit.mjs'
+import { getFormat } from '../../src/lib/image/formats.js'
 import { encodeGif } from '../../src/lib/image/gif.js'
-import { sniffBytes } from '../../src/utils/files.js'
 import { formatBytes } from '../../src/utils/format.js'
 import { makePng } from '../helpers/png.js'
 import { readZip } from '../helpers/zip-reader.js'
@@ -17,10 +18,9 @@ const { check, report } = createRecorder()
 let exitCode = 1
 let scratch
 
-// Tiny valid 2 x 1 pixel images, used as inputs the browser must decode.
-const WEBP_SAMPLE = 'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoCAAEAAQAcJaQAA3AA/v3AgAA='
-const AVIF_SAMPLE =
-  'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADybWV0YQAAAAAAAAAoaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAGxpYmF2aWYAAAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABGgAAAB0AAAAoaWluZgAAAAAAAQAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAamlwcnAAAABLaXBjbwAAABRpc3BlAAAAAAAAAAIAAAACAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQ0MAAAAABNjb2xybmNseAACAAIAAYAAAAAXaXBtYQAAAAAAAAABAAEEAQKDBAAAACVtZGF0EgAKCBgANogQEAwgMg8f8D///8WfhwB8+ErK42A='
+// Tiny valid 2 x 1 pixel images (also used by the page to probe decoders), as inputs the browser must decode.
+const WEBP_SAMPLE = getFormat('webp').decodeSample
+const AVIF_SAMPLE = getFormat('avif').decodeSample
 
 try {
   scratch = await mkdtemp(path.join(tmpdir(), 'nexaris-ic-'))
@@ -28,101 +28,8 @@ try {
   const browser = await launchBrowser()
   const TOOL = `${site.url}/tools/image-converter/`
 
-  // A page used only to make test images and to inspect results with the browser's own decoder.
-  const helper = await newPage(await browser.newContext())
-  await helper.goto(`${site.url}/`)
-
-  const makeImage = async (spec) =>
-    Buffer.from(
-      await helper.evaluate(async ({ w, h, type, pattern, quality }) => {
-        const canvas = document.createElement('canvas')
-        canvas.width = w
-        canvas.height = h
-        const ctx = canvas.getContext('2d')
-        const image = ctx.createImageData(w, h)
-        let seed = 7
-        const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) >>> 24)
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const i = (y * w + x) * 4
-            if (pattern === 'alpha') {
-              const left = x < w / 2
-              image.data.set(left ? [0, 0, 0, 0] : [255, 0, 0, 255], i)
-            } else if (pattern === 'soft') {
-              image.data.set([255, 0, 0, x < w / 2 ? 128 : 255], i)
-            } else if (pattern === 'smooth') {
-              image.data.set([(x * 255) / w, (y * 255) / h, ((x + y) * 255) / (w + h), 255], i)
-            } else {
-              image.data.set([(x * 255) / w, (y * 255) / h, random(), 255], i)
-            }
-          }
-        }
-        ctx.putImageData(image, 0, 0)
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, quality))
-        const bytes = new Uint8Array(await blob.arrayBuffer())
-        let binary = ''
-        for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-        return btoa(binary)
-      }, { type: 'image/png', pattern: 'photo', quality: 0.92, ...spec }),
-      'base64',
-    )
-
-  // Decodes bytes with the browser and reads back size and sample pixels.
-  const decode = (bytes, points = []) =>
-    helper.evaluate(async ({ b64, points }) => {
-      const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-      const bitmap = await createImageBitmap(new Blob([data]))
-      const canvas = document.createElement('canvas')
-      canvas.width = bitmap.width
-      canvas.height = bitmap.height
-      const ctx = canvas.getContext('2d')
-      ctx.drawImage(bitmap, 0, 0)
-      return { width: bitmap.width, height: bitmap.height, pixels: points.map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data)) }
-    }, { b64: Buffer.from(bytes).toString('base64'), points })
-
-  const typeOf = (bytes) => sniffBytes(new Uint8Array(bytes.subarray(0, 1024)))
-
-  const browserCan = await helper.evaluate(async () => {
-    const can = async (mime) => {
-      const c = document.createElement('canvas'); c.width = c.height = 2
-      c.getContext('2d').fillRect(0, 0, 2, 2)
-      const blob = await new Promise((r) => c.toBlob(r, mime, 0.8))
-      return blob.type === mime
-    }
-    return { jpeg: await can('image/jpeg'), webp: await can('image/webp'), avif: await can('image/avif') }
-  })
-
-  const external = []
-  const open = async ({ viewport = VIEWPORTS.desktop, colorScheme = 'light' } = {}) => {
-    const context = await browser.newContext({ viewport, colorScheme, acceptDownloads: true })
-    const page = await newPage(context)
-    page.on('request', (request) => {
-      const url = request.url()
-      if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) external.push(url)
-    })
-    await page.goto(TOOL)
-    await page.waitForSelector('.file-workflow')
-    return page
-  }
-  const file = (name, buffer, mimeType = 'image/png') => ({ name, mimeType, buffer })
-  const add = async (page, files) => { await page.setInputFiles('.dropzone-input', files); await page.waitForTimeout(250) }
-  const choose = (page, format) => page.selectOption('[data-field=format] select', format)
-  const convert = async (page) => {
-    await page.locator('.run-button').click()
-    await page.waitForSelector('.results:not([hidden])', { timeout: 60000 })
-  }
-  const download = async (page, locator) => {
-    const [dl] = await Promise.all([page.waitForEvent('download'), locator.click()])
-    const saved = path.join(scratch, `${Math.random().toString(36).slice(2)}-${dl.suggestedFilename()}`)
-    await dl.saveAs(saved)
-    return { name: dl.suggestedFilename(), bytes: await readFile(saved) }
-  }
-  const row = (page, name) => page.locator(`.output-item[data-output-name="${name}"]`)
-  const axe = async (page, label) => {
-    await page.evaluate(axeSource)
-    const violations = await page.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].target}`))
-    check(`axe: ${label}`, violations.length === 0, violations.join('; '))
-  }
+  const kit = await createImageKit({ browser, site, scratch, check, toolUrl: TOOL })
+  const { helper, makeImage, decode, typeOf, browserCan, external, open, file, add, choose, convert, download, row, axe } = kit
 
   // ── 1. Integration: page, navigation, help, options ───────────────
   {
@@ -469,6 +376,77 @@ try {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.output-item .button').focus().then(() => page.keyboard.press('Space'))])
     check('add, convert and download all work from the keyboard', dl.suggestedFilename() === 'k.jpg')
     await page.context().close()
+  }
+
+  // ── 8b. The surface and pipeline in a real browser ────────────────
+  {
+    // Serve the source files themselves, so the real browser.js and pipeline.js run in Chrome.
+    const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+    const source = await serveStatic(repo)
+    const page = await newPage(await browser.newContext())
+    await page.goto(`${source.url}/vite.config.js`)
+    const result = await page.evaluate(async () => {
+      const { createBrowserEnv } = await import('/src/lib/image/browser.js')
+      const { decodeToSurface, encodeSurface } = await import('/src/lib/image/pipeline.js')
+      const env = createBrowserEnv()
+      const pixel = (surface, x, y) => Array.from(surface.readRows(y, 1).subarray(x * 4, x * 4 + 4))
+      const out = {}
+
+      // A 4 x 2 picture: left half red, right half blue.
+      const source = document.createElement('canvas')
+      source.width = 4
+      source.height = 2
+      const context = source.getContext('2d')
+      context.fillStyle = '#ff0000'
+      context.fillRect(0, 0, 2, 2)
+      context.fillStyle = '#0000ff'
+      context.fillRect(2, 0, 2, 2)
+      const bitmap = await createImageBitmap(source)
+
+      const plain = env.createSurface(8, 4)
+      plain.drawImage(bitmap)
+      out.plain = { size: [plain.width, plain.height], topLeft: pixel(plain, 0, 0), blue: pixel(plain, 3, 1), beyond: pixel(plain, 6, 3) }
+
+      const region = env.createSurface(10, 10)
+      region.drawImage(bitmap, { sx: 2, sy: 0, sw: 2, sh: 2 }) // the blue half, stretched over the whole surface (the very left edge blends with its red neighbour, so it is not checked)
+      out.region = { centre: pixel(region, 5, 5), upper: pixel(region, 6, 1), farCorner: pixel(region, 9, 9) }
+
+      const green = env.createSurface(8, 8)
+      green.canvas.getContext('2d').fillStyle = '#00ff00'
+      green.canvas.getContext('2d').fillRect(0, 0, 8, 8)
+      const target = env.createSurface(16, 16)
+      target.drawSurface(green, { dx: 8, dy: 8 })
+      out.surface = { inside: pixel(target, 12, 12), outside: pixel(target, 2, 2) }
+
+      // Both stages with a real PNG file: explicit output size, encode, release.
+      const redBlob = await new Promise((resolve) => {
+        const c = document.createElement('canvas')
+        c.width = 12
+        c.height = 6
+        const g = c.getContext('2d')
+        g.fillStyle = '#ff0000'
+        g.fillRect(0, 0, 12, 6)
+        c.toBlob(resolve, 'image/png')
+      })
+      const decoded = await decodeToSurface(new File([redBlob], 'red.png'), env, { size: { width: 6, height: 3 } })
+      out.decoded = { size: [decoded.width, decoded.height], source: [decoded.sourceWidth, decoded.sourceHeight], pixel: pixel(decoded.surface, 3, 1), type: decoded.type }
+      const encoded = await encodeSurface(decoded.surface, { format: 'png' }, env)
+      const back = await createImageBitmap(encoded.blob)
+      out.encoded = { size: [back.width, back.height], bytes: Array.from(new Uint8Array(await encoded.blob.slice(0, 4).arrayBuffer())) }
+      const canvas = decoded.surface.canvas
+      decoded.release()
+      decoded.release() // harmless the second time
+      out.released = [canvas.width, canvas.height]
+      return out
+    })
+    check('surface: drawImage without a region draws at natural size in the top left', JSON.stringify(result.plain.size) === '[8,4]' && result.plain.topLeft[0] === 255 && result.plain.blue[2] === 255 && result.plain.beyond[3] === 0, JSON.stringify(result.plain))
+    check('surface: a source region is taken from the source and stretched over the destination', result.region.centre[2] === 255 && result.region.centre[0] === 0 && result.region.upper[2] === 255 && result.region.upper[0] === 0 && result.region.farCorner[2] === 255, JSON.stringify(result.region))
+    check('surface: drawSurface puts another surface where asked and leaves the rest empty', result.surface.inside[1] === 255 && result.surface.inside[3] === 255 && result.surface.outside[3] === 0, JSON.stringify(result.surface))
+    check('pipeline: an explicit size gives a surface of that size filled by the image', JSON.stringify(result.decoded.size) === '[6,3]' && JSON.stringify(result.decoded.source) === '[12,6]' && result.decoded.pixel[0] === 255 && result.decoded.type === 'png', JSON.stringify(result.decoded))
+    check('pipeline: encoding a decoded surface gives a real PNG of that size', JSON.stringify(result.encoded.size) === '[6,3]' && result.encoded.bytes[1] === 0x50, JSON.stringify(result.encoded))
+    check('surface: release frees the canvas, and releasing twice is harmless', JSON.stringify(result.released) === '[0,0]', JSON.stringify(result.released))
+    await page.context().close()
+    await source.close()
   }
 
   // ── 9. Privacy ────────────────────────────────────────────────────

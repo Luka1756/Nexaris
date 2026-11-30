@@ -10,6 +10,8 @@
 // There is deliberately no default size or count limit. A tool sets one only where there is a real
 // technical reason; files over LARGE_FILE_BYTES just get a warning.
 
+import { IMAGE_TYPES, getImageType } from '../lib/image/formats.js'
+
 export const LARGE_FILE_BYTES = 100 * 1024 * 1024
 
 /**
@@ -18,50 +20,30 @@ export const LARGE_FILE_BYTES = 100 * 1024 * 1024
  * Without any extensions or MIME types, every file is accepted.
  */
 
-const TYPE_BY_EXTENSION = {
-  png: 'png',
-  jpg: 'jpeg',
-  jpeg: 'jpeg',
-  jpe: 'jpeg',
-  gif: 'gif',
-  webp: 'webp',
-  avif: 'avif',
-  heic: 'heic',
-  heif: 'heic',
-  bmp: 'bmp',
-  pdf: 'pdf',
-  svg: 'svg',
-  wav: 'wav',
-  mp3: 'mp3',
-  ogg: 'ogg',
-  oga: 'ogg',
-  opus: 'ogg',
-  flac: 'flac',
-  m4a: 'mp4',
-  mp4: 'mp4',
-}
+// Image types (their extensions, names and brands) come from src/lib/image/formats.js, so the formats
+// are described once. The types below are the non-image ones this module can also recognise.
+const OTHER_TYPES = [
+  { id: 'pdf', typeName: 'PDF', inputExtensions: ['pdf'] },
+  { id: 'wav', typeName: 'WAV', inputExtensions: ['wav'] },
+  { id: 'mp3', typeName: 'MP3', inputExtensions: ['mp3'] },
+  { id: 'ogg', typeName: 'Ogg', inputExtensions: ['ogg', 'oga', 'opus'] },
+  { id: 'flac', typeName: 'FLAC', inputExtensions: ['flac'] },
+  { id: 'mp4', typeName: 'MP4/M4A', inputExtensions: ['mp4', 'm4a'] },
+]
 
-const TYPE_NAMES = {
-  png: 'PNG',
-  jpeg: 'JPEG',
-  gif: 'GIF',
-  webp: 'WebP',
-  avif: 'AVIF',
-  heic: 'HEIC/HEIF',
-  bmp: 'BMP',
-  pdf: 'PDF',
-  svg: 'SVG',
-  wav: 'WAV',
-  mp3: 'MP3',
-  ogg: 'Ogg',
-  flac: 'FLAC',
-  mp4: 'MP4/M4A',
-}
+const KNOWN_TYPES = [...IMAGE_TYPES, ...OTHER_TYPES]
 
-// ISO media brands: MP4/M4A, AVIF and HEIC/HEIF images. Other brands are not identified.
+const TYPE_BY_EXTENSION = Object.fromEntries(
+  KNOWN_TYPES.flatMap((type) => type.inputExtensions.map((extension) => [extension, type.id])),
+)
+
+const TYPE_NAMES = Object.fromEntries(KNOWN_TYPES.map((type) => [type.id, type.typeName]))
+
+// ISO media brands that identify MP4/M4A. Image brands (AVIF, HEIC) are listed in formats.js.
 const MP4_BRANDS = new Set(['isom', 'iso2', 'mp41', 'mp42', 'm4a ', 'm4v ', 'avc1', 'dash'])
-const AVIF_BRANDS = new Set(['avif', 'avis'])
-const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'])
+const AVIF_BRANDS = new Set(getImageType('avif').brands)
+const HEIC_BRANDS = new Set(getImageType('heic').brands)
+const HEIF_GENERIC_BRANDS = new Set(getImageType('heic').genericBrands)
 
 export function getExtension(name) {
   const lastSegment = String(name).split(/[\\/]/).pop()
@@ -161,6 +143,15 @@ const startsWith = (bytes, signature, offset = 0) =>
 
 const ascii = (bytes, start, end) => String.fromCharCode(...bytes.subarray(start, end))
 
+/** The compatible brands listed in an ISO media "ftyp" box (as far as the bytes we have reach). */
+function compatibleBrands(bytes) {
+  const size = ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0
+  const end = Math.min(size >= 16 ? size : 16, bytes.length)
+  const brands = []
+  for (let offset = 16; offset + 4 <= end; offset += 4) brands.push(ascii(bytes, offset, offset + 4))
+  return brands
+}
+
 /** Identifies a file from its first bytes: 'png', 'jpeg', 'pdf'... or null when unknown. */
 export function sniffBytes(bytes) {
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'png'
@@ -181,6 +172,9 @@ export function sniffBytes(bytes) {
     const brand = ascii(bytes, 8, 12)
     if (AVIF_BRANDS.has(brand)) return 'avif'
     if (HEIC_BRANDS.has(brand)) return 'heic'
+    // mif1/msf1 are generic HEIF brands. HEIC files use them, and so do some AVIF files, which
+    // then list "avif" among their compatible brands. Look there before deciding.
+    if (HEIF_GENERIC_BRANDS.has(brand)) return compatibleBrands(bytes).some((b) => AVIF_BRANDS.has(b)) ? 'avif' : 'heic'
     return MP4_BRANDS.has(brand) ? 'mp4' : null
   }
   if (ascii(bytes, 0, 2) === 'BM' && startsWith(bytes, [0, 0, 0, 0], 6)) return 'bmp'

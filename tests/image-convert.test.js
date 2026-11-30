@@ -2,63 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKGROUNDS, convertImage, convertImages, outputFilename } from '../src/lib/image/convert.js'
 import { ToolError, isAbortError } from '../src/utils/errors.js'
-import { sniffBytes } from '../src/utils/files.js'
 import { encodeGif } from '../src/lib/image/gif.js'
+import { caps, file as plainFile, fakeEnv, HEADERS, sniffBlob as sniff } from './helpers/fake-image-env.js'
 import { makeApng, makePng } from './helpers/png.js'
 import { pixelAt, readGif } from './helpers/gif-reader.js'
 
-// Bytes a real encoder would start with, per mime type.
-const HEADERS = {
-  'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0],
-  'image/jpeg': [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0],
-  'image/webp': [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50],
-  'image/avif': [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66],
-}
-
-/**
- * A pretend browser: records every call, decodes to a fixed size, and "encodes" by returning a blob with
- * the right header. `pixels(x, y)` gives the RGBA of the decoded image.
- */
-function fakeEnv({ width = 4, height = 3, pixels = () => [10, 20, 30, 255], decodeError = null, blobFor = null, nullBlob = false, onDecode = null } = {}) {
-  const calls = []
-  const env = {
-    calls,
-    async decode(file) {
-      calls.push(`decode:${file.name}`)
-      await onDecode?.()
-      if (decodeError) throw decodeError
-      return { width, height, close: () => calls.push('bitmap.close') }
-    },
-    createSurface(w, h) {
-      calls.push(`surface:${w}x${h}`)
-      return {
-        drawImage: () => calls.push('draw'),
-        fillBehind: (css) => calls.push(`fillBehind:${css}`),
-        readRows(y, rows) {
-          calls.push(`read:${y}:${rows}`)
-          const data = new Uint8ClampedArray(w * rows * 4)
-          for (let r = 0; r < rows; r++) for (let x = 0; x < w; x++) data.set(pixels(x, y + r), (r * w + x) * 4)
-          return data
-        },
-        async toBlob(mime, quality) {
-          calls.push(`toBlob:${mime}:${quality}`)
-          if (nullBlob) return null
-          return new Blob([Uint8Array.from(blobFor ? blobFor(mime) : (HEADERS[mime] ?? [0]))], { type: mime })
-        },
-        release: () => calls.push('release'),
-      }
-    },
-    yieldToUI: async () => calls.push('yield'),
-  }
-  return env
-}
-
-const file = (name, bytes = makePng(2, 2)) => new File([bytes], name)
-const caps = (over = {}) => ({
-  encode: { png: true, jpeg: true, webp: true, avif: true, gif: true, ...over.encode },
-  decode: { png: true, jpeg: true, webp: true, avif: true, gif: true, ...over.decode },
-})
-const sniff = async (blob) => sniffBytes(new Uint8Array(await blob.slice(0, 1024).arrayBuffer()))
+const file = (name, bytes = makePng(2, 2)) => plainFile(name, bytes)
 
 // ── output names ─────────────────────────────────────────
 
