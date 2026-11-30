@@ -149,7 +149,42 @@ export const TOOLS = [
     description: 'Resize images to exact dimensions or keep the aspect ratio.',
     keywords: ['resize', 'scale', 'dimensions', 'width', 'height', 'pixels'],
     popular: true,
-    status: 'coming-soon',
+    status: 'available',
+    help: {
+      steps: [
+        'Add one or more images by dragging them in or choosing them from your device.',
+        'Choose how to resize: by percentage, to an exact width and height, or to fit within a maximum size. Pick the format to save as.',
+        'Press Resize, compare each original with its result, then download each file or all of them as a ZIP.',
+      ],
+      notes: [
+        'The same settings apply to every image. Each image keeps its own shape unless you unlock the aspect ratio.',
+        'Images are never made bigger unless you turn on “Allow enlarging”. Enlarging cannot add detail that was not in the original.',
+        'Animated GIF, WebP and PNG files are resized as a still image of their first frame.',
+        'The largest side Nexaris will produce is 16,384 px. Larger results are refused for that image.',
+      ],
+      faq: [
+        {
+          q: 'Are my images uploaded?',
+          a: 'No. Images are read and resized by your browser on this device, and nothing is sent to a server.',
+        },
+        {
+          q: 'What is the difference between “Exact size” and “Fit within”?',
+          a: 'Exact size gives every image the width and height you enter (with the aspect ratio locked, one side is the one you typed and the other follows each image’s shape). Fit within treats your numbers as limits: each image becomes as large as possible without going over either one, and its shape is kept.',
+        },
+        {
+          q: 'Why was an image reported instead of resized?',
+          a: 'Usually because the size you asked for is bigger than the image and enlarging is off, or because the result would be larger than 16,384 px on a side. Other images in the batch are still resized.',
+        },
+        {
+          q: 'Which format is the result saved in?',
+          a: '“Same as the original” keeps PNG, JPG and WebP files as they are. GIF and AVIF files are saved as PNG. You can also choose PNG, JPG or WebP; only formats your browser can really create are offered, and each result is checked to be the format it says.',
+        },
+        {
+          q: 'What happens with very large images?',
+          a: 'Large images are shrunk in several smaller steps, which keeps memory use low and gives a cleaner result. If your browser cannot make an image that big, that image is reported and the rest carry on.',
+        },
+      ],
+    },
   },
   {
     id: 'image-cropper',

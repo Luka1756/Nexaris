@@ -55,15 +55,16 @@ Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite
 
 ### Baseline
 
-Recorded 2026-11-30 on Chrome 153, Node 22, for the Batch 1 foundation branch:
+Recorded 2026-11-30 on Chrome 153, Node 22, for the Image Resizer branch:
 
 | Suite | Result |
 |---|---|
-| Unit tests | 187 passed, 0 failed |
+| Unit tests | 233 passed, 0 failed |
 | Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
 | Foundation tests (`foundation.mjs`) | 191 passed, 0 failed |
 | Image Converter tests (`image-converter.mjs`) | 138 passed, 0 failed |
+| Image Resizer tests (`image-resizer.mjs`) | 91 passed, 0 failed |
 
 The Chrome used here cannot encode AVIF, so AVIF output is covered by unit tests with a fake encoder, and the browser test checks that the option is correctly not offered. In a browser that can encode AVIF the same test converts to AVIF and decodes the result.
 

@@ -24,12 +24,28 @@ export function createBrowserEnv() {
   return {
     decode: decodeBitmap,
 
-    createSurface(width, height) {
+    createSurface(width, height, { verify = false } = {}) {
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
       const context = canvas.getContext('2d', { willReadFrequently: true })
       if (!context) throw new Error('No 2D canvas')
+      // Smooth scaling at the best quality the browser offers; only matters when something is drawn at another size.
+      context.imageSmoothingEnabled = true
+      context.imageSmoothingQuality = 'high'
+      // Browsers silently give a blank canvas when it is bigger than they support. With `verify`, check that the
+      // last pixel can really be written and read back, so the caller gets an error instead of an empty picture.
+      if (verify) {
+        context.fillStyle = '#000'
+        context.fillRect(width - 1, height - 1, 1, 1)
+        const works = context.getImageData(width - 1, height - 1, 1, 1).data[3] === 255
+        context.clearRect(width - 1, height - 1, 1, 1)
+        if (!works) {
+          canvas.width = 0
+          canvas.height = 0
+          throw new Error('Canvas too large')
+        }
+      }
 
       // Without a region the source is drawn at its own size in the top left corner. With one, take
       // (sx, sy, sw, sh) from the source and put it at (dx, dy, dw, dh); omitted fields default to the

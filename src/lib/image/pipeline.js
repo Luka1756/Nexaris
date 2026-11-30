@@ -31,6 +31,9 @@
 // image is never held twice. Pixels are only read in bands (transparency check, GIF encoding), never as
 // one whole-image copy. canvas.toBlob is done by the browser, which manages its own memory for it.
 //
+// Scaling. decodeToSurface can scale while it draws (option `scaleTo`, see below), stepping down by at most
+// half at a time (scale.js) so a large photo is never copied onto a full-size canvas of its own.
+//
 // Progress. Each stage reports its own progress from 0 to 1 through options.onProgress. Callers that run
 // both stages scale the two ranges into one (see convertImage). Cancellation: both stages stop at the next
 // step when options.signal aborts, with an AbortError, and release what they hold.
@@ -40,6 +43,7 @@ import { sniffBytes } from '../../utils/files.js'
 import { detectAnimation } from './animation.js'
 import { getFormat } from './formats.js'
 import { encodeGifBanded } from './gif.js'
+import { scaleToSurface } from './scale.js'
 import { scanTransparency } from './transparency.js'
 
 export const BACKGROUNDS = {
@@ -77,8 +81,11 @@ export function resolveOutputFormat(formatId, capabilities) {
 /**
  * Stage 1. Decodes a file and draws it onto a new surface.
  *
- * options: { capabilities, signal, onProgress, size: { width, height }, region }
+ * options: { capabilities, signal, onProgress, size: { width, height }, region, scaleTo }
  *   size    the surface dimensions; default is the size of the decoded image
+ *   scaleTo ({ width, height }) => { width, height }: called once the image is decoded, with its size, to say what size
+ *           the surface should be. The image is then scaled to that size in high-quality steps. It may throw a ToolError
+ *           (for example "too small to enlarge") before anything is allocated. Cannot be combined with size or region.
  *   region  which part of the image to draw and where (see "Regions" above). When `size` is given
  *           without a destination in `region`, the image fills the whole surface.
  *
@@ -88,7 +95,7 @@ export function resolveOutputFormat(formatId, capabilities) {
  * call release(). Throws a ToolError with a readable message when the file cannot be used.
  */
 export async function decodeToSurface(file, env, options = {}) {
-  const { capabilities, signal, onProgress, size, region } = options
+  const { capabilities, signal, onProgress, size, region, scaleTo } = options
 
   throwIfAborted(signal)
   onProgress?.(0)
@@ -108,12 +115,18 @@ export async function decodeToSurface(file, env, options = {}) {
     if (!sourceWidth || !sourceHeight) throw new ToolError(decodeFailure(file, type, capabilities))
     onProgress?.(0.5)
 
-    const width = size?.width ?? sourceWidth
-    const height = size?.height ?? sourceHeight
+    const target = scaleTo ? scaleTo({ width: sourceWidth, height: sourceHeight }) : null
+    const width = target?.width ?? size?.width ?? sourceWidth
+    const height = target?.height ?? size?.height ?? sourceHeight
     try {
-      surface = env.createSurface(width, height)
-      surface.drawImage(bitmap, size ? { dw: width, dh: height, ...region } : region)
-    } catch {
+      if (target) {
+        surface = await scaleToSurface(env, bitmap, target, { signal })
+      } else {
+        surface = env.createSurface(width, height)
+        surface.drawImage(bitmap, size ? { dw: width, dh: height, ...region } : region)
+      }
+    } catch (error) {
+      if (error instanceof ToolError || isAbortError(error)) throw error
       throw tooLarge(width, height)
     }
     bitmap.close()

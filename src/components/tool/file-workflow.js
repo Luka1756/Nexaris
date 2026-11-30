@@ -16,6 +16,9 @@
 //     inspect(file) {},                   // optional: async, returns [warning] shown under the file once added
 //     compare: false,                     // before/after slider when one image goes in and one comes out
 //     zipName: 'converted-images.zip',
+//     showOriginals: false,               // show each original beside its result, and the lines in output.details
+//     onSettingsChange(values, changedId, api) {},  // optional: react to a change; api = { getValues, setValues(patch) }
+//     onFilesChange(files, api) {},       // optional: react to the file list changing
 //     async process(files, settings, { signal, onProgress }) {
 //       // return [{ name, blob, notes?: [text] }, ...] or { outputs, failures }
 //       // throw ToolError('...') for a problem the user should read; call throwIfAborted(signal) between steps
@@ -55,6 +58,9 @@ export function createFileWorkflow(config) {
     compare = false,
     zipName = 'nexaris-files.zip',
     hint = '',
+    showOriginals = false,
+    onSettingsChange = null,
+    onFilesChange = null,
     process,
   } = config
 
@@ -92,8 +98,10 @@ export function createFileWorkflow(config) {
         setFiles(next, 'moved')
       },
     })
+    const api = { getValues: () => panel.getValues(), setValues: (patch) => panel.setValues(patch) }
     const panel = createSettingsPanel(settingFields, {
-      onChange: () => {
+      onChange: (values, changedId) => {
+        onSettingsChange?.(values, changedId, api)
         if (results && !stale) {
           stale = true
           renderResults()
@@ -180,6 +188,7 @@ export function createFileWorkflow(config) {
       clearResults()
       job.reset()
       updateRunState()
+      onFilesChange?.(files, api)
       if (reason === 'removed') announce('File removed.')
     }
 
@@ -272,6 +281,16 @@ export function createFileWorkflow(config) {
       }
     }
 
+    // The original, shown beside its result. If the browser cannot show it, an icon stands in.
+    function originalPreview(output) {
+      const source = output.source
+      if (!source || !source.type?.startsWith('image/')) return h('div', { class: 'output-preview output-original' }, icon('File', 36))
+      const image = h('img', { class: 'preview-image', src: resultUrls.create(source), alt: `Original ${source.name}`, decoding: 'async' })
+      const box = h('div', { class: 'output-preview output-original' }, image)
+      image.addEventListener('error', () => box.replaceChildren(icon('File', 36)), { once: true })
+      return box
+    }
+
     function renderResults() {
       resultUrls.revokeAll()
       results$.replaceChildren()
@@ -306,11 +325,15 @@ export function createFileWorkflow(config) {
         }))
       }
       parts.push(h('ul', { class: 'output-list', 'aria-label': 'Results' }, outputs.map((output) =>
-        h('li', { class: 'output-item', dataset: { outputName: output.name } },
-          h('div', { class: 'output-preview' }, createOutputPreview(output, resultUrls)),
+        h('li', { class: `output-item${showOriginals ? ' has-original' : ''}`, dataset: { outputName: output.name } },
+          showOriginals
+            ? h('div', { class: 'output-previews' },
+                originalPreview(output), h('div', { class: 'output-preview' }, createOutputPreview(output, resultUrls)))
+            : h('div', { class: 'output-preview' }, createOutputPreview(output, resultUrls)),
           h('div', { class: 'output-meta' },
             h('span', { class: 'output-name', title: output.name }, output.name),
             h('span', { class: 'output-size' }, output.source ? sizeSummary(output.source.size, output.blob.size) : formatBytes(output.blob.size)),
+            ...(output.details ?? []).map((line) => h('span', { class: 'output-detail' }, line)),
             ...(output.notes ?? []).map((note) => h('span', { class: 'output-note' }, icon('Info', 14), note))),
           h('button', { type: 'button', class: 'button button-secondary', onClick: () => downloadBlob(output.blob, output.name) },
             icon('Download', 18), 'Download', h('span', { class: 'sr-only' }, ` ${output.name}`))))))

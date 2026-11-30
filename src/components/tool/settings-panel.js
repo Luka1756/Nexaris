@@ -11,7 +11,9 @@ import { h } from '../../utils/dom.js'
  * Every field may also have: help (text under the field, or a function of the values returning text), showWhen(values) (hide it otherwise, and
  * skip its validation), validate(value, values) (return an error message or ''/null).
  *
- * Returns { element, getValues(), isValid(), validate(), setDisabled(bool) }.
+ * Returns { element, getValues(), setValues(patch), isValid(), validate(), setDisabled(bool) }.
+ *   setValues(patch): sets fields from code (a number as a number, null empties it); does not call onChange
+ * onChange(values, changedId) is called when the user changes a field.
  *   getValues():  { [id]: value }  (numbers are numbers, empty numbers are null)
  *   isValid():    checks visible fields without showing messages
  *   validate():   checks visible fields and shows messages; returns the list of errors
@@ -34,7 +36,7 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
   function errorFor(field, all) {
     const value = all[field.id]
     if (field.type === 'number') {
-      if (value === null) return field.required ? `Enter a value for ${field.label.toLowerCase()}.` : ''
+      if (value === null) return field.required ? `Enter a value for ${field.label.toLowerCase()}.` : field.validate?.(value, all) || ''
       if (!Number.isFinite(value)) return 'Enter a number.'
       if (field.min !== undefined && value < field.min) return `Must be at least ${field.min}.`
       if (field.max !== undefined && value > field.max) return `Must be at most ${field.max}.`
@@ -86,7 +88,7 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
     const onInput = () => {
       touched.add(field.id)
       refresh()
-      onChange(values())
+      onChange(values(), field.id)
     }
 
     if (field.type === 'select') {
@@ -163,6 +165,18 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
   return {
     element,
     getValues: values,
+    setValues(patch) {
+      for (const [id, value] of Object.entries(patch)) {
+        const row = rows.get(id)
+        if (!row) continue
+        const field = fields.find((f) => f.id === id)
+        if (field.type === 'checkbox') row.control.checked = Boolean(value)
+        else if (field.type === 'radio') {
+          for (const input of row.control.querySelectorAll('input')) input.checked = input.value === String(value)
+        } else row.control.value = value === null || value === undefined ? '' : String(value)
+      }
+      refresh()
+    },
     isValid: () => refresh().length === 0,
     validate: () => refresh({ showAll: true }),
     setDisabled: (value) => { fieldset.disabled = value },
