@@ -139,7 +139,42 @@ export const TOOLS = [
     description: 'Reduce image file size with adjustable quality.',
     keywords: ['compress', 'optimise', 'optimize', 'smaller', 'size', 'jpg', 'webp'],
     popular: true,
-    status: 'coming-soon',
+    status: 'available',
+    help: {
+      steps: [
+        'Add one or more images by dragging them in or choosing them from your device.',
+        'Choose a preset or a quality, or switch to a target file size. Pick the format to save as.',
+        'Press Compress, check how much each file saved, then download each file or all of them as a ZIP.',
+      ],
+      notes: [
+        'A file is only replaced if the result is really smaller. Otherwise the original is kept and the result says so.',
+        'Quality applies to JPG and WebP, and each format has its own scale. PNG is lossless and has no quality setting.',
+        'Compressing re-saves the picture, so colour profiles and embedded details such as EXIF or location are not kept.',
+        'Animated GIF, WebP and PNG files are compressed as a still image of their first frame.',
+      ],
+      faq: [
+        {
+          q: 'Are my images uploaded?',
+          a: 'No. Images are read and compressed by your browser on this device, and nothing is sent to a server.',
+        },
+        {
+          q: 'Why does a PNG save so little?',
+          a: 'PNG stores every pixel exactly, so there is no quality to lower. Nexaris re-saves PNG files with a smaller pixel format (a palette or no transparency channel when that is exact), better filters and compression, which helps screenshots and graphics most. Photos saved as PNG barely shrink. Saving them as JPG or WebP makes them much smaller, at some loss of detail.',
+        },
+        {
+          q: 'What does “Reduce PNG colours” do?',
+          a: 'It rewrites a PNG that has many colours with a palette of 256 or fewer. That makes the file much smaller but is lossy, so gradients and photos can show banding. It is off unless you turn it on (the Strong preset turns it on).',
+        },
+        {
+          q: 'Will the file be exactly the target size?',
+          a: 'No. Nexaris searches for the highest quality that fits under your target and gets close, but it cannot promise an exact size. If even the lowest quality is over the target, the smallest result is shown and the result says the target was not reached.',
+        },
+        {
+          q: 'Why was my original kept?',
+          a: 'When the compressed version would be the same size or larger (common for files that are already well compressed), the original is returned unchanged rather than a worse file.',
+        },
+      ],
+    },
   },
   {
     id: 'image-resizer',

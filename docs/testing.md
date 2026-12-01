@@ -49,22 +49,23 @@ Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite
 
 - `tests/helpers/fake-image-env.js`: `fakeEnv()`, a pretend browser for the image pipeline (records calls, hooks for aborting mid-way), plus `file`, `caps`, `sniffBlob`, `readsOf`. Use it for any test of decoding, encoding or a tool built on the pipeline.
 - `tests/helpers/pixels.js`: `fromPixels`, `rowsOf`, `whole`, `noise` for building RGBA data.
-- `tests/helpers/png.js`, `gif-reader.js`, `zip-reader.js`: make and read real files.
+- `tests/helpers/png.js`, `png-decode.js`, `gif-reader.js`, `zip-reader.js`: make and read real files. `png-decode.js` is an independent PNG decoder (node:zlib) used to prove our PNG writer is exact.
 - `tests/e2e/image-kit.mjs`: `createImageKit()` for browser tests of image tools (make images with the browser, decode results, open a tool, add files, convert, download, axe).
 - Paths in tests use `fileURLToPath`, never `URL.pathname` (guarded by `tests/e2e-paths.test.js`), so the suite runs on Windows.
 
 ### Baseline
 
-Recorded 2026-11-30 on Chrome 153, Node 22, for the Image Resizer branch:
+Recorded 2026-11-30 on Chrome 153, Node 22, for the Image Compressor branch:
 
 | Suite | Result |
 |---|---|
-| Unit tests | 233 passed, 0 failed |
+| Unit tests | 290 passed, 0 failed |
 | Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
 | Foundation tests (`foundation.mjs`) | 191 passed, 0 failed |
 | Image Converter tests (`image-converter.mjs`) | 138 passed, 0 failed |
 | Image Resizer tests (`image-resizer.mjs`) | 91 passed, 0 failed |
+| Image Compressor tests (`image-compressor.mjs`) | 114 passed, 0 failed |
 
 The Chrome used here cannot encode AVIF, so AVIF output is covered by unit tests with a fake encoder, and the browser test checks that the option is correctly not offered. In a browser that can encode AVIF the same test converts to AVIF and decodes the result.
 

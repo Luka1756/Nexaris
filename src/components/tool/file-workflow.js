@@ -16,6 +16,7 @@
 //     inspect(file) {},                   // optional: async, returns [warning] shown under the file once added
 //     compare: false,                     // before/after slider when one image goes in and one comes out
 //     zipName: 'converted-images.zip',
+//     summarize(outputs, failures) {},    // optional: the one-line summary above the results (default: count, total size)
 //     showOriginals: false,               // show each original beside its result, and the lines in output.details
 //     onSettingsChange(values, changedId, api) {},  // optional: react to a change; api = { getValues, setValues(patch) }
 //     onFilesChange(files, api) {},       // optional: react to the file list changing
@@ -59,6 +60,7 @@ export function createFileWorkflow(config) {
     zipName = 'nexaris-files.zip',
     hint = '',
     showOriginals = false,
+    summarize = null,
     onSettingsChange = null,
     onFilesChange = null,
     process,
@@ -281,6 +283,12 @@ export function createFileWorkflow(config) {
       }
     }
 
+    // A result's status as text and an icon (never colour alone): { kind: 'success'|'info'|'warning', label }.
+    function statusChip({ kind, label }) {
+      const name = kind === 'success' ? 'CircleCheck' : kind === 'warning' ? 'TriangleAlert' : 'Info'
+      return h('span', { class: `output-status status-${kind}` }, icon(name, 14), label)
+    }
+
     // The original, shown beside its result. If the browser cannot show it, an icon stands in.
     function originalPreview(output) {
       const source = output.source
@@ -301,7 +309,7 @@ export function createFileWorkflow(config) {
       const total = outputs.reduce((sum, o) => sum + o.blob.size, 0)
       const single = outputs.length === 1 ? outputs[0] : null
       const change = single?.source ? describeSizeChange(single.source.size, single.blob.size) : ''
-      const summary = `${pluralise(outputs.length, 'file')} ready · ${formatBytes(total)}${change ? ` · ${change}` : ''}`
+      const summary = summarize?.(outputs, failures) ?? `${pluralise(outputs.length, 'file')} ready · ${formatBytes(total)}${change ? ` · ${change}` : ''}`
 
       const parts = [
         h('div', { class: 'panel-head' },
@@ -332,6 +340,7 @@ export function createFileWorkflow(config) {
             : h('div', { class: 'output-preview' }, createOutputPreview(output, resultUrls)),
           h('div', { class: 'output-meta' },
             h('span', { class: 'output-name', title: output.name }, output.name),
+            output.status ? statusChip(output.status) : null,
             h('span', { class: 'output-size' }, output.source ? sizeSummary(output.source.size, output.blob.size) : formatBytes(output.blob.size)),
             ...(output.details ?? []).map((line) => h('span', { class: 'output-detail' }, line)),
             ...(output.notes ?? []).map((note) => h('span', { class: 'output-note' }, icon('Info', 14), note))),

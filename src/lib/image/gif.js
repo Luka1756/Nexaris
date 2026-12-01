@@ -27,10 +27,10 @@ export const bandRowsFor = (width) => Math.max(1, Math.floor(BAND_PIXELS / width
 
 // ── Colour reduction ─────────────────────────────────────
 
-const to8 = (value5) => (value5 << 3) | (value5 >> 2)
-const binOf = (data, i) => ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3)
+export const to8 = (value5) => (value5 << 3) | (value5 >> 2)
+export const binOf = (data, i) => ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3)
 
-function medianCut(histogram, limit) {
+export function medianCut(histogram, limit) {
   const bins = []
   for (let key = 0; key < histogram.length; key++) if (histogram[key] > 0) bins.push(key)
   const channel = (key, axis) => (key >> (10 - axis * 5)) & 31 // axis 0 = red, 1 = green, 2 = blue
