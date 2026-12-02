@@ -26,7 +26,7 @@ Every page is a real HTML file with its own URL (`/`, `/convert/`, `/edit/`, `/c
 - `src/tools/registry.js` is the single source of truth for categories and tools. The homepage, category pages, search, favourites, sitemap and tool pages are all derived from it.
 - `src/site.js` lists the pages. `build/pages-plugin.js` turns that list into HTML files at build time (title, description, Open Graph, canonical, a readable fallback inside `#app`) plus `robots.txt` and `sitemap.xml`.
 - `src/main.js` renders the interactive page for the current URL using small DOM helpers (`src/utils/dom.js`). User-controlled strings are always inserted as text, never as markup.
-- Tool pages share one shell and a reusable file workflow (drop zone, validation, settings, progress, previews, downloads). See [docs/tool-foundation.md](docs/tool-foundation.md) for how to add a tool. Available tools: the [Image Converter](docs/image-converter.md) and the [Image Resizer](docs/image-resizer.md).
+- Tool pages share one shell and a reusable file workflow (drop zone, validation, settings, progress, previews, downloads). See [docs/tool-foundation.md](docs/tool-foundation.md) for how to add a tool. Available tools: the [Image Converter](docs/image-converter.md), the [Image Compressor](docs/image-compressor.md) and the [Image Resizer](docs/image-resizer.md).
 - Favourites and recently used tools live in this browser's `localStorage` only. "Recently used" stays empty until a tool records real use with `recordRecent(id)`.
 
 ```text

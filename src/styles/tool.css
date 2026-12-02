@@ -767,3 +767,27 @@
     grid-template-columns: 13rem minmax(0, 1fr) auto;
   }
 }
+
+/* ── Result status (Image Compressor): text and an icon, never colour alone ───── */
+
+.output-status {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.output-status.status-success {
+  color: var(--success);
+}
+
+.output-status.status-warning {
+  color: var(--warning);
+}
+
+.output-status.status-info {
+  color: var(--text-muted);
+}
