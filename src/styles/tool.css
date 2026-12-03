@@ -791,3 +791,47 @@
 .output-status.status-info {
   color: var(--text-muted);
 }
+
+/* ── Video previews (Video Compressor): the two players sit side by side above the details ───── */
+
+.preview-video {
+  display: block;
+  width: 100%;
+  max-height: 16rem;
+  background: #000;
+}
+
+.output-item:has(.preview-video) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.output-item:has(.preview-video) > .button {
+  grid-column: auto;
+  justify-self: start;
+}
+
+.output-item:has(.preview-video) .output-previews {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.output-item:has(.preview-video) .output-preview {
+  grid-template-rows: auto auto;
+  align-content: start;
+  min-height: 0;
+}
+
+.output-item:has(.preview-video) .output-preview::before {
+  content: 'Result';
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.output-item:has(.preview-video) .output-preview.output-original::before {
+  content: 'Original';
+}
+
+/* The video's own caption comes first, so the label goes above it. */
+.output-item:has(.preview-video) .output-preview::before {
+  grid-row: 1;
+}

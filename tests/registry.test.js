@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { CATEGORIES, TOOLS, getTool, isAvailable } from '../src/tools/registry.js'
 import { SITE_NAME, getPages, resolvePage } from '../src/site.js'
 
-test('registry has the 15 MVP tools with unique ids', () => {
-  assert.equal(TOOLS.length, 15)
+test('registry has the 16 tools with unique ids', () => {
+  assert.equal(TOOLS.length, 16)
   assert.equal(new Set(TOOLS.map((tool) => tool.id)).size, TOOLS.length)
 })
 
@@ -20,7 +20,7 @@ test('every tool belongs to a known category and has the required fields', () =>
 
 test('category split matches the brief: 5 convert, 7 edit, 3 create', () => {
   const count = (id) => TOOLS.filter((tool) => tool.category === id).length
-  assert.deepEqual([count('convert'), count('edit'), count('create')], [5, 7, 3])
+  assert.deepEqual([count('convert'), count('edit'), count('create')], [5, 8, 3])
 })
 
 test('pages have unique paths and tool pages exist only for available tools', () => {

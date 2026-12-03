@@ -86,7 +86,7 @@ for (const scheme of ['light', 'dark']) {
   await page.locator('.category-card h3 a', { hasText: 'Edit' }).click()
   await page.waitForSelector('main h1')
   check('category card links to its page', new URL(page.url()).pathname === '/edit/')
-  check('edit page lists 7 tools', (await page.locator('.tool-card').count()) === 7)
+  check('edit page lists 8 tools', (await page.locator('.tool-card').count()) === 8)
   await page.goto(BASE + '/create/')
   await page.waitForSelector('.tool-card')
   check('create page lists 3 tools', (await page.locator('.tool-card').count()) === 3)
@@ -103,7 +103,7 @@ for (const scheme of ['light', 'dark']) {
   check('home: 3 category cards', (await page.locator('.category-card').count()) === 3)
   check('home: no recently-used section by default', !(await page.locator('#recent-heading').isVisible()))
   const counts = await page.locator('.category-count').allTextContents()
-  check('home: category counts are honest', counts.length === 3 && counts[0].endsWith('1 available') && counts[1].endsWith('2 available') && counts[2].endsWith('0 available'), counts.join(' | '))
+  check('home: category counts are honest', counts.length === 3 && counts[0].endsWith('1 available') && counts[1].endsWith('3 available') && counts[2].endsWith('0 available'), counts.join(' | '))
   await page.getByRole('link', { name: 'Browse categories' }).click()
   check('hero button jumps to categories', page.url().endsWith('#categories'))
   for (const route of ['/nope/', '/tools/image-to-pdf/', '/tools/']) {

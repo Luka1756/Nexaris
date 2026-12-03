@@ -177,6 +177,44 @@ export const TOOLS = [
     },
   },
   {
+    id: 'video-compressor',
+    name: 'Video Compressor',
+    category: 'edit',
+    icon: 'Film',
+    description: 'Make MP4 and WebM videos smaller, in your browser.',
+    keywords: ['video', 'compress', 'smaller', 'size', 'mp4', 'webm', 'shrink', 'resize'],
+    popular: false,
+    status: 'available',
+    help: {
+      steps: [
+        'Add one MP4 or WebM video by dragging it in or choosing it from your device.',
+        'Pick a preset (or set a bitrate), a smaller size if you want one, and whether to keep the audio.',
+        'Press Compress. Watch the progress, cancel any time, then compare the two videos and download the result.',
+      ],
+      notes: [
+        'Presets set a bitrate target, not a quality level or a file size. How much a video shrinks depends on the video, so every result is measured against the original.',
+        'If the compressed version is not smaller, your original is kept and the result says so.',
+        'Audio is copied unchanged when the format can hold it. If it cannot, you are told before anything is processed. Nothing is dropped silently.',
+        'Which formats are offered depends on your browser. Videos in H.265 (HEVC) cannot be read by most browsers and are refused with a message.',
+        'The finished file is held in memory until you download it, so very large videos can be slow or fail on devices with little memory. Files over 1 GB are refused.',
+      ],
+      faq: [
+        {
+          q: 'Is my video uploaded?',
+          a: 'No. The video is read and re-encoded by your browser on this device, and nothing is sent to a server.',
+        },
+        {
+          q: 'Why does it need a modern browser?',
+          a: 'It uses the WebCodecs feature of your browser to encode video. If your browser does not have it, the tool says so instead of pretending to work.',
+        },
+        {
+          q: 'Will the result match the quality of the original?',
+          a: 'No. Compressing removes detail. Light keeps the most and Strong the least; fast motion and fine detail show it first. Preview the result before you use it.',
+        },
+      ],
+    },
+  },
+  {
     id: 'image-resizer',
     name: 'Image Resizer',
     category: 'edit',

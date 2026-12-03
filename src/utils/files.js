@@ -28,7 +28,8 @@ const OTHER_TYPES = [
   { id: 'mp3', typeName: 'MP3', inputExtensions: ['mp3'] },
   { id: 'ogg', typeName: 'Ogg', inputExtensions: ['ogg', 'oga', 'opus'] },
   { id: 'flac', typeName: 'FLAC', inputExtensions: ['flac'] },
-  { id: 'mp4', typeName: 'MP4/M4A', inputExtensions: ['mp4', 'm4a'] },
+  { id: 'mp4', typeName: 'MP4/M4A', inputExtensions: ['mp4', 'm4a', 'm4v'] },
+  { id: 'webm', typeName: 'WebM', inputExtensions: ['webm'] },
 ]
 
 const KNOWN_TYPES = [...IMAGE_TYPES, ...OTHER_TYPES]
@@ -163,6 +164,8 @@ export function sniffBytes(bytes) {
     if (form === 'WAVE') return 'wav'
     return null
   }
+  // EBML header: WebM, and Matroska, which shares it. The video tool reads the real container later.
+  if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3])) return 'webm'
   if (ascii(bytes, 0, 4) === 'OggS') return 'ogg'
   if (ascii(bytes, 0, 4) === 'fLaC') return 'flac'
   if (ascii(bytes, 0, 3) === 'ID3') return 'mp3'

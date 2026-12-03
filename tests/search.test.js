@@ -33,7 +33,8 @@ test('every word must match', () => {
 
 test('name matches outrank description-only matches', () => {
   const results = ids('compress')
-  assert.deepEqual(results.slice(0, 2).sort(), ['image-compressor', 'pdf-compressor'])
+  // Every tool with "Compressor" in its name comes before anything that only mentions compressing.
+  assert.deepEqual(results.slice(0, 3).sort(), ['image-compressor', 'pdf-compressor', 'video-compressor'])
 })
 
 test('respects the limit and handles regex characters safely', () => {

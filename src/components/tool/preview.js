@@ -6,7 +6,7 @@ const TEXT_PREVIEW_CHARS = 2000
 
 /**
  * A preview for one output ({ name, blob }), chosen by its MIME type:
- *   image/*          the image            audio/*   an audio player
+ *   image/*          the image            audio/*   an audio player      video/*  a video player
  *   text/*, JSON     the first characters application/pdf  a document card with an "Open" link
  *   anything else    a generic file card
  * The PDF is shown as a card, not rendered inline, because inline PDF rendering is not available in
@@ -18,6 +18,9 @@ export function createOutputPreview(output, urls) {
 
   if (type.startsWith('image/')) {
     return h('img', { class: 'preview-image', src: urls.create(blob), alt: `Preview of ${name}`, decoding: 'async' })
+  }
+  if (type.startsWith('video/')) {
+    return h('video', { class: 'preview-video', controls: true, preload: 'metadata', playsinline: true, src: urls.create(blob), 'aria-label': `Video preview of ${name}` })
   }
   if (type.startsWith('audio/')) {
     return h('audio', { class: 'preview-audio', controls: true, preload: 'metadata', src: urls.create(blob), 'aria-label': `Audio preview of ${name}` })
