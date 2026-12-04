@@ -13,12 +13,12 @@
 //     settings: [ ...fields (see settings-panel.js) ],
 //     runLabel: 'Convert',
 //     validateRun(files, settings) {},    // optional: return a message to block running, or ''
-//     inspect(file) {},                   // optional: async, returns [warning] shown under the file once added
+//     inspect(file) {},                   // optional: async, returns notes shown under the file once added: a string (a warning) or { text, kind: 'info'|'warning'|'error' }
 //     compare: false,                     // before/after slider when one image goes in and one comes out
 //     zipName: 'converted-images.zip',
 //     summarize(outputs, failures) {},    // optional: the one-line summary above the results (default: count, total size)
 //     showOriginals: false,               // show each original beside its result, and the lines in output.details
-//     onSettingsChange(values, changedId, api) {},  // optional: react to a change; api = { getValues, setValues(patch) }
+//     onSettingsChange(values, changedId, api) {},  // optional: react to a change; api = { getValues, setValues(patch), setOptions(id, options) }
 //     onFilesChange(files, api) {},       // optional: react to the file list changing
 //     async process(files, settings, { signal, onProgress }) {
 //       // return [{ name, blob, notes?: [text] }, ...] or { outputs, failures }
@@ -74,7 +74,7 @@ export function createFileWorkflow(config) {
     let results = null // { outputs, failures }
     let zipping = false
     let stale = false
-    const fileNotes = new Map() // File -> [warning]
+    const fileNotes = new Map() // File -> [note]
 
     // ── Pieces ──────────────────────────────────────────────
     const rules = { accept, multiple, maxFileSize, maxFiles }
@@ -100,7 +100,7 @@ export function createFileWorkflow(config) {
         setFiles(next, 'moved')
       },
     })
-    const api = { getValues: () => panel.getValues(), setValues: (patch) => panel.setValues(patch) }
+    const api = { getValues: () => panel.getValues(), setValues: (patch) => panel.setValues(patch), setOptions: (id, options) => panel.setOptions(id, options) }
     const panel = createSettingsPanel(settingFields, {
       onChange: (values, changedId) => {
         onSettingsChange?.(values, changedId, api)
@@ -292,6 +292,10 @@ export function createFileWorkflow(config) {
     // The original, shown beside its result. If the browser cannot show it, an icon stands in.
     function originalPreview(output) {
       const source = output.source
+      if (source?.type?.startsWith('video/')) {
+        return h('div', { class: 'output-preview output-original' },
+          h('video', { class: 'preview-video', controls: true, preload: 'metadata', playsinline: true, src: `${resultUrls.create(source)}#t=0.1`, 'aria-label': `Original video ${source.name}` }))
+      }
       if (!source || !source.type?.startsWith('image/')) return h('div', { class: 'output-preview output-original' }, icon('File', 36))
       const image = h('img', { class: 'preview-image', src: resultUrls.create(source), alt: `Original ${source.name}`, decoding: 'async' })
       const box = h('div', { class: 'output-preview output-original' }, image)

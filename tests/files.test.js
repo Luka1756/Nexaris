@@ -111,6 +111,7 @@ test('sniffBytes recognises common formats', () => {
   assert.equal(sniffBytes(Uint8Array.from([0x42, 0x4d, 1, 2, 3, 4, 0, 0, 0, 0])), 'bmp')
   assert.equal(sniffBytes(text('junk\n%PDF-1.7\n')), 'pdf')
   assert.equal(sniffBytes(text('\uFEFF<?xml version="1.0"?><svg xmlns="x"></svg>')), 'svg')
+  assert.equal(sniffBytes(b(0x1a, 0x45, 0xdf, 0xa3, 0x01)), 'webm') // WebM (and Matroska, which shares the header)
   assert.equal(sniffBytes(text('hello world')), null)
 })
 

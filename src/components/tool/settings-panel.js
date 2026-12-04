@@ -11,7 +11,7 @@ import { h } from '../../utils/dom.js'
  * Every field may also have: help (text under the field, or a function of the values returning text), showWhen(values) (hide it otherwise, and
  * skip its validation), validate(value, values) (return an error message or ''/null).
  *
- * Returns { element, getValues(), setValues(patch), isValid(), validate(), setDisabled(bool) }.
+ * Returns { element, getValues(), setValues(patch), setOptions(id, options), isValid(), validate(), setDisabled(bool) }.
  *   setValues(patch): sets fields from code (a number as a number, null empties it); does not call onChange
  * onChange(values, changedId) is called when the user changes a field.
  *   getValues():  { [id]: value }  (numbers are numbers, empty numbers are null)
@@ -180,5 +180,17 @@ export function createSettingsPanel(fields, { onChange = () => {}, title = 'Sett
     isValid: () => refresh().length === 0,
     validate: () => refresh({ showAll: true }),
     setDisabled: (value) => { fieldset.disabled = value },
+    // Replaces a select's choices (for example sizes that depend on the file). Keeps the current value
+    // when it is still offered, otherwise falls back to the first choice. Does not call onChange.
+    setOptions(id, options) {
+      const row = rows.get(id)
+      const field = fields.find((f) => f.id === id)
+      if (!row || field?.type !== 'select' || options.length === 0) return
+      const current = row.control.value
+      field.options = options
+      row.control.replaceChildren(...options.map((o) => h('option', { value: o.value }, o.label)))
+      row.control.value = options.some((o) => String(o.value) === current) ? current : String(options[0].value)
+      refresh()
+    },
   }
 }
