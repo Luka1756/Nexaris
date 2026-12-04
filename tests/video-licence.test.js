@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+// Line endings differ between checkouts (Git on Windows may convert LF to CRLF), so compare with LF only.
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const pkg = JSON.parse(read('../package.json'))
 const licence = read('../public/licenses/mediabunny.txt')
 
