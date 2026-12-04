@@ -1,30 +1,40 @@
 // What this browser can really do with video, found by asking it (never by guessing from the user agent).
 //
 //   detectVideoCapabilities(engine, env) -> {
-//     supported, reason,
-//     containers: { mp4: { available, videoCodec, audioCopy: [...], audioEncode: [...] }, webm: { ... } },
+//     supported, reason, audioDecode,
+//     containers: { mp4: { available, videoCodec, audioCopy, audioCompatible, audioEncode }, webm: { ... } },
 //   }
 //
-// `audioCopy` are the audio codecs the container can hold (they can be copied without encoding);
-// `audioEncode` are the ones this browser can encode. A browser that decodes AAC but cannot encode it
-// can still keep AAC in an MP4 by copying it.
+// Each processing path needs only what it uses:
+//   - video re-encoding needs VideoEncoder and VideoDecoder (the browser as a whole is refused without them);
+//   - copying audio needs nothing from WebCodecs (the compressed audio is moved as it is);
+//   - re-encoding audio needs AudioDecoder and AudioEncoder, so a browser without them can still
+//     compress video and keep audio that the container accepts; only the re-encode paths are refused.
+//
+// `audioCopy` are the codecs the container can hold. `audioCompatible` is the subset players
+// handle well (AAC and MP3 in MP4; Opus and Vorbis in WebM); anything else can be held but is not
+// copied without the user's say-so (see plan.js). `audioEncode` are the codecs this browser can
+// encode, limited to the compatible target for each container.
 
 import { CONTAINERS, codecName } from './formats.js'
 
 // Video codecs tried for each container, best first.
 const VIDEO_CANDIDATES = { mp4: ['avc'], webm: ['vp9', 'vp8'] }
-const AUDIO_CANDIDATES = ['opus', 'aac']
+// The audio each container is re-encoded to when its audio cannot be kept as it is.
+const AUDIO_TARGETS = { mp4: ['aac'], webm: ['opus'] }
+const AUDIO_COMPATIBLE = { mp4: ['aac', 'mp3'], webm: ['opus', 'vorbis'] }
 
 export const browserEnv = {
-  hasWebCodecs: () =>
-    typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined' && typeof AudioDecoder !== 'undefined',
+  hasVideoCodecs: () => typeof VideoEncoder !== 'undefined' && typeof VideoDecoder !== 'undefined',
+  hasAudioDecoder: () => typeof AudioDecoder !== 'undefined',
 }
 
 export async function detectVideoCapabilities(engine, env = browserEnv) {
-  if (!env.hasWebCodecs()) {
+  if (!env.hasVideoCodecs()) {
     return {
       supported: false,
-      reason: 'This browser does not support WebCodecs, which the Video Compressor needs. Try a current version of Chrome, Edge, Firefox or Safari.',
+      reason: 'This browser does not support the video part of WebCodecs (VideoEncoder and VideoDecoder), which the Video Compressor needs. Try a current version of Chrome, Edge or Firefox, or Safari 16.4 or later.',
+      audioDecode: false,
       containers: {},
     }
   }
@@ -33,7 +43,7 @@ export async function detectVideoCapabilities(engine, env = browserEnv) {
   let encodableAudio = []
   try {
     encodableVideo = await engine.getEncodableVideoCodecs(['avc', 'vp9', 'vp8'])
-    encodableAudio = await engine.getEncodableAudioCodecs(AUDIO_CANDIDATES)
+    encodableAudio = await engine.getEncodableAudioCodecs(['opus', 'aac'])
   } catch {
     // A browser that throws here cannot encode; fall through with empty lists.
   }
@@ -48,7 +58,8 @@ export async function detectVideoCapabilities(engine, env = browserEnv) {
       available: videoCodec !== null,
       videoCodec,
       audioCopy: holdsAudio,
-      audioEncode: AUDIO_CANDIDATES.filter((codec) => encodableAudio.includes(codec) && holdsAudio.includes(codec)),
+      audioCompatible: AUDIO_COMPATIBLE[id].filter((codec) => holdsAudio.includes(codec)),
+      audioEncode: AUDIO_TARGETS[id].filter((codec) => encodableAudio.includes(codec) && holdsAudio.includes(codec)),
     }
   }
 
@@ -56,6 +67,7 @@ export async function detectVideoCapabilities(engine, env = browserEnv) {
   return {
     supported: any,
     reason: any ? '' : 'This browser cannot encode H.264 or VP9/VP8 video, so it cannot compress videos here.',
+    audioDecode: env.hasAudioDecoder(),
     containers,
   }
 }
@@ -64,10 +76,16 @@ export async function detectVideoCapabilities(engine, env = browserEnv) {
 export const availableContainers = (capabilities) =>
   Object.keys(CONTAINERS).filter((id) => capabilities.containers?.[id]?.available)
 
-/** One line about a container's codecs, for the settings help text. */
+/** What this browser can do for a container's audio, in one sentence for the settings help. */
 export function describeContainer(capabilities, id) {
   const c = capabilities.containers?.[id]
-  if (!c?.available) return `${CONTAINERS[id].name} is not available in this browser.`
-  const audio = c.audioEncode.length ? `${c.audioEncode.map(codecName).join(' or ')} audio can be encoded` : 'audio can only be copied, not re-encoded'
-  return `${CONTAINERS[id].name}: ${codecName(c.videoCodec)} video; ${audio}.`
+  const name = CONTAINERS[id].name
+  if (!c?.available) return `${name} is not available in this browser.`
+  const keeps = c.audioCompatible.map(codecName).join(' and ')
+  const target = AUDIO_TARGETS[id].map(codecName).join(' or ')
+  const reencode = c.audioEncode.length > 0 && capabilities.audioDecode
+  const other = reencode
+    ? `other audio is re-encoded to ${target}`
+    : `other audio cannot be re-encoded in this browser, so you are asked what to do with it`
+  return `${name}: ${codecName(c.videoCodec)} video. ${keeps} audio is kept as it is; ${other}.`
 }

@@ -23,6 +23,14 @@ import { fileURLToPath } from 'node:url'
 import { VIEWPORTS, createRecorder, launchBrowser, newPage } from './harness.mjs'
 import { generateSample, probePlayback, serveWithKit, sniffCodecs } from './video-kit.mjs'
 
+// Generated samples carry Opus audio in MP4. Where the browser cannot encode AAC the tool blocks that until the user
+// chooses, so the stress runs make the explicit "keep it as it is" choice. The 720p fixture has AAC and needs nothing.
+const allowKeptAudio = async (page) => {
+  if ((await page.locator('.run-button').getAttribute('aria-disabled')) !== 'true') return
+  const values = await page.locator('[data-field=audio] option').evaluateAll((o) => o.map((x) => x.value))
+  if (values.includes('copy-anyway')) await page.selectOption('[data-field=audio] select', 'copy-anyway')
+}
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const DIST = path.join(ROOT, 'dist')
 const SECONDS = Number(process.env.STRESS_SECONDS ?? 20)
@@ -91,6 +99,7 @@ try {
   check('the 4K video is described (3840×2160, 0:20)', /3840×2160/.test(info) && /0:2\d|0:19/.test(info), info)
   check('smaller sizes include 1080p', (await page.locator('[data-field=resolution] option').evaluateAll((o) => o.map((x) => x.value))).includes('1080'))
   await page.selectOption('[data-field=resolution] select', '1080')
+  await allowKeptAudio(page)
   const stop1 = watch()
   const t1 = Date.now()
   await page.locator('.run-button').click()
@@ -154,6 +163,7 @@ try {
     await page.setInputFiles('.dropzone-input', job.file)
     await page.waitForTimeout(900)
     await page.selectOption('[data-field=resolution] select', 'original')
+    await allowKeptAudio(page)
     const series = []
     for (let i = 1; i <= job.count; i++) {
       const t = Date.now()

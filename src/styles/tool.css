@@ -730,8 +730,13 @@
   white-space: normal;
 }
 
-.output-note {
+.output-note,
+.file-note-info {
   color: var(--text-muted);
+}
+
+.file-note-error {
+  color: var(--danger);
 }
 
 .file-note svg,

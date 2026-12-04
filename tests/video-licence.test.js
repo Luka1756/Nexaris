@@ -1,0 +1,28 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+const pkg = JSON.parse(read('../package.json'))
+const licence = read('../public/licenses/mediabunny.txt')
+
+test('licence file: names Mediabunny, its MPL-2.0 licence and where to get the source', () => {
+  assert.match(licence, /Mediabunny/)
+  assert.match(licence, /Mozilla Public License/)
+  assert.match(licence, /github\.com\/Vanilagy\/mediabunny/)
+})
+
+test('licence file: matches the installed Mediabunny licence text exactly', () => {
+  const installed = read('../node_modules/mediabunny/LICENSE')
+  assert.ok(licence.includes(installed.trim()), 'the published file contains the package LICENSE verbatim')
+})
+
+test('licence file: states the Mediabunny version that package.json depends on', () => {
+  const declared = pkg.dependencies.mediabunny.replace(/^[^\d]*/, '')
+  assert.ok(licence.includes(declared), `licence notice mentions ${declared}`)
+})
+
+test('footer: links to the licence file, so the notice is reachable from every page', () => {
+  const footer = read('../src/components/footer.js')
+  assert.match(footer, /href: '\/licenses\/mediabunny\.txt'/)
+})

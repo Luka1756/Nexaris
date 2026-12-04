@@ -45,6 +45,9 @@ try {
     await dl.saveAs(saved)
     return { name: dl.suggestedFilename(), bytes: await readFile(saved) }
   }
+  // Generated samples carry Opus audio in MP4. Where the browser cannot encode AAC the tool (correctly) blocks that
+  // until the user chooses; these tests are about the video path, so they make the explicit choice.
+  const allowKeptAudio = async (page) => { if ((await page.locator('.run-button').getAttribute('aria-disabled')) === 'true' && (await optionValues(page, 'audio')).includes('copy-anyway')) await choose(page, 'audio', 'copy-anyway') }
   const resultText = (page) => page.locator('.results').innerText()
   const alerts = (page) => page.locator('.callout').allInnerTexts().then((t) => t.join(' | '))
   const hint = (page) => page.locator('.run-hint, .hint-text').first().textContent().catch(() => '')
@@ -198,11 +201,129 @@ try {
     const c = sniffCodecs(out.bytes)
     check('WebM → WebM keeps Opus without re-encoding it', c.container === 'webm' && c.opus && !/re-encoded/.test(await resultText(web)), JSON.stringify(c))
     await choose(web, 'format', 'mp4')
-    await compress(web)
-    const mp4 = await download(web)
-    const m = sniffCodecs(mp4.bytes)
-    check('WebM → MP4 gives H.264 and keeps the Opus audio', m.container === 'mp4' && m.h264 && m.opus, JSON.stringify(m))
+    const aacEncodable = await web.evaluate(async () => typeof AudioEncoder !== 'undefined' && (await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 })).supported)
+    const audioHelp = await field(web, 'audio').innerText()
+    if (aacEncodable) {
+      check('WebM → MP4: Opus is re-encoded to AAC, and this is explained before processing', /re-encoded to AAC/.test(audioHelp) && /often cannot play/.test(audioHelp), audioHelp)
+      await compress(web)
+      const mp4 = await download(web)
+      const m = sniffCodecs(mp4.bytes)
+      check('WebM → MP4 gives H.264 and AAC, not Opus', m.container === 'mp4' && m.h264 && m.aac && !m.opus, JSON.stringify(m))
+    } else {
+      console.log('  note: this browser cannot encode AAC; checking the no-AAC policy instead')
+      check('WebM → MP4 without an AAC encoder is blocked with an explanation, not repackaged silently', (await web.locator('.run-button').getAttribute('aria-disabled')) === 'true' && /cannot encode AAC/.test(audioHelp) && /remove the audio/.test(audioHelp), audioHelp)
+      check('the audio choices are: keep as is (blocked), keep anyway, remove', (await optionValues(web, 'audio')).join() === 'keep,copy-anyway,remove', (await optionValues(web, 'audio')).join())
+      const before = await resultText(web).catch(() => '') // the earlier WebM → WebM result may still be showing
+      await web.locator('.run-button').click({ force: true })
+      await web.waitForTimeout(500)
+      check('pressing the blocked button starts nothing and changes no result', (await resultText(web).catch(() => '')) === before && (await web.locator('progress:visible, [role=progressbar]:visible').count()) === 0, JSON.stringify({ before: before.slice(0, 80), after: (await resultText(web).catch(() => '')).slice(0, 80), bars: await web.locator('progress, [role=progressbar]').evaluateAll((e) => e.map((x) => x.outerHTML.slice(0, 80))) }))
+      await choose(web, 'audio', 'copy-anyway')
+      check('choosing "keep anyway" explains the compatibility risk and unblocks Compress', /as you chose/.test(await field(web, 'audio').innerText()) && (await web.locator('.run-button').getAttribute('aria-disabled')) !== 'true', await field(web, 'audio').innerText())
+      await compress(web)
+      const text2 = await resultText(web)
+      check('the result states the Opus-in-MP4 compatibility warning', /may be missing|may play without sound/.test(text2) || /Opus/.test(text2), text2)
+      const mp4 = await download(web)
+      const m = sniffCodecs(mp4.bytes)
+      check('the explicitly chosen file is MP4 with H.264 and the Opus track kept', m.container === 'mp4' && m.h264 && m.opus, JSON.stringify(m))
+      await choose(web, 'audio', 'remove')
+      await compress(web)
+      const removed = sniffCodecs((await download(web)).bytes)
+      check('removing audio explicitly gives MP4 with no audio track', removed.container === 'mp4' && removed.h264 && !removed.opus && !removed.aac, JSON.stringify(removed))
+    }
     await web.context().close()
+  }
+
+  // ── 6b. Licence notice, metadata styling, no-AudioDecoder browsers ───
+  {
+    const page = await open()
+    const link = page.locator('footer a[href="/licenses/mediabunny.txt"]')
+    check('the footer links to the open-source licences', (await link.count()) === 1 && /licen[cs]es/i.test(await link.textContent()))
+    const response = await page.request.get(site.url + '/licenses/mediabunny.txt')
+    const licenceText = await response.text()
+    check('the licence link resolves in the production build', response.status() === 200 && /Mozilla Public License/.test(licenceText) && licenceText.includes('github.com/Vanilagy/mediabunny') && licenceText.includes('Mediabunny'), String(response.status()))
+    check('it is served as plain text', /text\/plain/.test(response.headers()['content-type'] || ''), response.headers()['content-type'])
+    const assets = path.join(DIST, 'assets')
+    const { readdir } = await import('node:fs/promises')
+    const scripts = await Promise.all((await readdir(assets)).filter((f) => f.endsWith('.js')).map((f) => readFile(path.join(assets, f), 'utf8')))
+    check('the built site script that renders the footer contains the licence link', scripts.some((t) => t.includes('/licenses/mediabunny.txt')))
+    check('the published licence file is in dist', (await readFile(path.join(DIST, 'licenses/mediabunny.txt'), 'utf8')).includes('Mozilla Public License'))
+    await page.context().close()
+  }
+
+  {
+    const page = await open()
+    await add(page, FIX('h264-aac-1280x720.mp4'))
+    const info = page.locator('.file-note-info')
+    check('detected properties are neutral information, not an amber warning', (await info.count()) === 1 && (await page.locator('.file-note-warning').count()) === 0 && (await page.locator('.file-note-error').count()) === 0)
+    const colour = (loc) => loc.evaluate((el) => getComputedStyle(el).color)
+    const muted = await page.evaluate(() => { const probe = document.createElement('span'); probe.style.color = 'var(--text-muted)'; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); return c })
+    check('the info note uses the muted text colour', (await colour(info)) === muted, `${await colour(info)} vs ${muted}`)
+    await page.context().close()
+
+    const hevc = await open()
+    const hevcDecodable = await hevc.evaluate(async () => (await VideoDecoder.isConfigSupported({ codec: 'hvc1.1.6.L93.B0' })).supported)
+    if (!hevcDecodable) {
+      await add(hevc, FIX('hevc-aac-320x180.mp4'))
+      const errorNote = hevc.locator('.file-list .file-note-error')
+      check('a video this browser cannot read shows the reason next to the file, in the error style', (await errorNote.count()) === 1 && /HEVC/.test(await errorNote.innerText()) && (await errorNote.getAttribute('role')) === 'alert')
+      const errColour = await errorNote.evaluate((el) => getComputedStyle(el).color)
+      const danger = await hevc.evaluate(() => { const probe = document.createElement('span'); probe.style.color = 'var(--danger)'; document.body.append(probe); const c = getComputedStyle(probe).color; probe.remove(); return c })
+      check('and that style is the danger colour', errColour === danger, `${errColour} vs ${danger}`)
+    }
+    await hevc.context().close()
+
+    // Other tools keep their amber warnings and are not affected by the new kinds.
+    const img = await (await browser.newContext()).newPage()
+    await img.goto(site.url + '/tools/image-compressor/')
+    await img.waitForSelector('.dropzone-input', { state: 'attached' })
+    check('other tools render no info or error notes before a file is added', (await img.locator('.file-note-info, .file-note-error').count()) === 0)
+    await img.context().close()
+  }
+
+  {
+    // A browser with video codecs but no AudioDecoder or AudioEncoder (like Safari before 26).
+    const context = await browser.newContext({ viewport: VIEWPORTS.desktop, acceptDownloads: true })
+    await context.addInitScript(() => { delete window.AudioDecoder; delete window.AudioEncoder })
+    const page = await newPage(context)
+    await page.goto(TOOL)
+    await page.waitForSelector('.dropzone-input', { state: 'attached', timeout: 30000 })
+    check('video-only support is not rejected as an unsupported browser', (await page.locator('.dropzone-input').count()) === 1 && !/does not support/i.test(await page.locator('main').innerText()), (await page.locator('main').innerText()).slice(0, 200))
+    check('the simulation really has no audio codecs', await page.evaluate(() => typeof AudioDecoder === 'undefined' && typeof AudioEncoder === 'undefined'))
+    await add(page, FIX('h264-aac-1280x720.mp4'))
+    check('AAC → MP4 is still allowed: the audio is copied, not decoded', (await page.locator('.run-button').getAttribute('aria-disabled')) !== 'true')
+    await compress(page)
+    const c = sniffCodecs((await download(page)).bytes)
+    check('and it produces H.264 with the AAC track intact', c.container === 'mp4' && c.h264 && c.aac, JSON.stringify(c))
+    await choose(page, 'format', 'webm')
+    const help = await field(page, 'audio').innerText()
+    check('a path that needs audio re-encoding gives the specific reason', (await page.locator('.run-button').getAttribute('aria-disabled')) === 'true' && /no AudioDecoder/.test(help) && /remove the audio/.test(help), help)
+    await choose(page, 'audio', 'remove')
+    check('removing the audio unblocks that path', (await page.locator('.run-button').getAttribute('aria-disabled')) !== 'true')
+    await compress(page)
+    const w = sniffCodecs((await download(page)).bytes)
+    check('and gives a WebM with video and no audio', w.container === 'webm' && (w.vp9 || w.vp8) && !w.opus, JSON.stringify(w))
+    await context.close()
+  }
+
+  {
+    const page = await open()
+    check('the Size help is accurate before a file is added', /Add a video to choose a smaller size/.test(await field(page, 'resolution').innerText()), await field(page, 'resolution').innerText())
+    await add(page, FIX('h264-aac-1280x720.mp4'))
+    const loaded = await field(page, 'resolution').innerText()
+    check('and after: only smaller sizes, no "add a video" text', /Only sizes smaller than this video/.test(loaded) && !/Add a video/.test(loaded), loaded)
+    await add(page, FIX('h264-aac-320x180.mp4'))
+    check('and for a video already at the smallest size', /already as small as the sizes offered/.test(await field(page, 'resolution').innerText()), await field(page, 'resolution').innerText())
+    await page.context().close()
+  }
+
+  {
+    const page = await open()
+    await add(page, FIX('h264-aac-1280x720.mp4'))
+    await compress(page)
+    await page.waitForTimeout(800)
+    const states = await page.locator('video').evaluateAll((vs) => vs.map((v) => v.readyState))
+    check('both the original and the result previews have a decoded frame before playback', states.length === 2 && states.every((r) => r >= 2), JSON.stringify(states))
+    await page.context().close()
   }
 
   // ── 7. HEVC and damaged files ────────────────────────────────────────
@@ -282,6 +403,7 @@ try {
     const page = await open()
     await add(page, sample.path)
     check('a generated 1080p video is described', /1920×1080/.test(await page.locator('.file-list').innerText()))
+    await allowKeptAudio(page)
     await page.locator('.run-button').click()
     await page.waitForFunction(() => { const p = document.querySelector('progress, [role=progressbar]'); const v = p && (p.value ?? Number(p.getAttribute('aria-valuenow'))); return v > 0 }, null, { timeout: 60000 }).catch(() => {})
     const midway = await page.locator('.progress-row, [role=progressbar]').first().innerText().catch(() => '')

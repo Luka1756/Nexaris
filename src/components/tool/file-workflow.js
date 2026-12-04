@@ -13,7 +13,7 @@
 //     settings: [ ...fields (see settings-panel.js) ],
 //     runLabel: 'Convert',
 //     validateRun(files, settings) {},    // optional: return a message to block running, or ''
-//     inspect(file) {},                   // optional: async, returns [warning] shown under the file once added
+//     inspect(file) {},                   // optional: async, returns notes shown under the file once added: a string (a warning) or { text, kind: 'info'|'warning'|'error' }
 //     compare: false,                     // before/after slider when one image goes in and one comes out
 //     zipName: 'converted-images.zip',
 //     summarize(outputs, failures) {},    // optional: the one-line summary above the results (default: count, total size)
@@ -74,7 +74,7 @@ export function createFileWorkflow(config) {
     let results = null // { outputs, failures }
     let zipping = false
     let stale = false
-    const fileNotes = new Map() // File -> [warning]
+    const fileNotes = new Map() // File -> [note]
 
     // ── Pieces ──────────────────────────────────────────────
     const rules = { accept, multiple, maxFileSize, maxFiles }
@@ -294,7 +294,7 @@ export function createFileWorkflow(config) {
       const source = output.source
       if (source?.type?.startsWith('video/')) {
         return h('div', { class: 'output-preview output-original' },
-          h('video', { class: 'preview-video', controls: true, preload: 'metadata', playsinline: true, src: resultUrls.create(source), 'aria-label': `Original video ${source.name}` }))
+          h('video', { class: 'preview-video', controls: true, preload: 'metadata', playsinline: true, src: `${resultUrls.create(source)}#t=0.1`, 'aria-label': `Original video ${source.name}` }))
       }
       if (!source || !source.type?.startsWith('image/')) return h('div', { class: 'output-preview output-original' }, icon('File', 36))
       const image = h('img', { class: 'preview-image', src: resultUrls.create(source), alt: `Original ${source.name}`, decoding: 'async' })

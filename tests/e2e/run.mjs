@@ -76,7 +76,7 @@ for (const scheme of ['light', 'dark']) {
   check('desktop menu toggle hidden', !(await page.locator('.menu-toggle').isVisible()))
   // The wordmark is assembled from separate text nodes, so check what is actually rendered.
   check('header wordmark reads "Nexaris" with an accessible name', (await page.locator('.site-header .wordmark').innerText()) === 'Nexaris' && (await page.locator('.site-header .wordmark').getAttribute('aria-label')) === 'Nexaris home')
-  check('footer wordmark and copyright use the new name', (await page.locator('.site-footer .wordmark').innerText()) === 'Nexaris' && (await page.locator('.footer-legal').innerText()).endsWith('Nexaris'))
+  check('footer wordmark and copyright use the new name', (await page.locator('.site-footer .wordmark').innerText()) === 'Nexaris' && /^© \d{4} Nexaris/.test(await page.locator('.footer-legal').innerText()))
   for (const [label, route] of [['Convert', '/convert/'], ['Edit', '/edit/'], ['Create', '/create/'], ['Favourites', '/favourites/'], ['Home', '/']]) {
     await page.locator('.site-nav').getByRole('link', { name: label, exact: true }).click()
     await page.waitForSelector('main h1')
@@ -174,14 +174,14 @@ for (const viewportName of ['desktop', 'mobile']) {
   check(`${tag} markup in the query stays inert`, (await page.locator('.search-panel img').count()) === 0 && !(await page.evaluate(() => window.__xss)))
   await input.fill('colour')
   check(`${tag} British spelling finds the palette tool`, (await page.locator('.search-option-name').allTextContents()).includes('Colour Palette Generator'))
-  await page.locator('.footer-legal').click()
+  await page.locator('.footer-legal').click({ position: { x: 4, y: 4 } }) // the licences link sits further right
   check(`${tag} clicking outside closes the panel`, !(await page.locator('.search-panel').isVisible()))
   await input.fill('qr')
   await page.locator('.search-option').first().click({ force: true }) // aria-disabled: Playwright would otherwise refuse
   check(`${tag} clicking a coming-soon option shows a message`, await page.locator('.toast').isVisible())
   await page.keyboard.press('Escape')
   await input.fill('')
-  await page.locator('.footer-legal').click()
+  await page.locator('.footer-legal').click({ position: { x: 4, y: 4 } }) // the licences link sits further right
   await page.keyboard.press('/')
   check(`${tag} "/" focuses search`, (await page.evaluate(() => document.activeElement.id)) === 'tool-search')
   await page.keyboard.type('/')

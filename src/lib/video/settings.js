@@ -11,8 +11,12 @@ const PRESET_HELP = {
   custom: 'Set the video bitrate yourself, in kilobits per second.',
 }
 
-/** `notesFor(values)` returns the plan's warnings for the file that is currently added, so limits are shown before processing. */
-export function buildVideoFields(capabilities, notesFor = () => []) {
+/**
+ * `state` describes the file that is currently added, so help text is accurate before processing:
+ *   notesFor(values) -> the plan's warnings and errors for that file
+ *   sizeOf()         -> { width, height } of its picture, or null when no video is added
+ */
+export function buildVideoFields(capabilities, { notesFor = () => [], sizeOf = () => null } = {}) {
   const containers = availableContainers(capabilities)
   return [
     {
@@ -51,7 +55,12 @@ export function buildVideoFields(capabilities, notesFor = () => []) {
       label: 'Size',
       options: resolutionOptions(0, 0),
       default: 'original',
-      help: 'Only sizes smaller than the video are offered, and the shape of the picture is kept. Add a video to see them.',
+      help: () => {
+        const size = sizeOf()
+        if (!size) return 'Add a video to choose a smaller size. Only sizes smaller than the video are offered, and the shape of the picture is kept.'
+        if (resolutionOptions(size.width, size.height).length === 1) return `This video is ${size.width}×${size.height}, already as small as the sizes offered, so it stays at its original size.`
+        return 'Only sizes smaller than this video are offered, and the shape of the picture is kept.'
+      },
     },
     {
       id: 'audio',
@@ -60,10 +69,10 @@ export function buildVideoFields(capabilities, notesFor = () => []) {
       options: [
         { value: 'keep', label: 'Keep audio' },
         { value: 'remove', label: 'Remove audio (video only)' },
-      ],
+      ], // the choices change with the file and format (see audioChoices in plan.js)
       default: 'keep',
       help: (values) => {
-        const notes = notesFor(values).filter((n) => /audio/i.test(n))
+        const notes = notesFor(values).filter((n) => /audio|sound/i.test(n))
         if (notes.length > 0) return notes.join(' ')
         return values.audio === 'remove'
           ? 'The result will have no sound.'

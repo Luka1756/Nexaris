@@ -29,9 +29,9 @@ For each file: **inspect** (container, codecs, size, duration, frame rate) → *
 |---|---|---|
 | Containers | MP4 (`.mp4`, `.m4v`), WebM (`.webm`) | MP4, WebM |
 | Video | Whatever the browser can decode. H.264, VP8, VP9 and AV1 where the browser decodes them. | MP4: H.264. WebM: VP9, or VP8 if VP9 cannot be encoded. |
-| Audio | Copied as-is when the output container can hold it (AAC, MP3, Opus, FLAC in MP4; Opus, Vorbis in WebM). Re-encoded only to Opus, and only if the browser can encode Opus. | Same as the input audio when copied, otherwise Opus. |
+| Audio | Copied as-is when players handle it well in the output container: AAC or MP3 in MP4, Opus or Vorbis in WebM. Anything else is re-encoded to AAC (MP4) or Opus (WebM) when the browser can, and otherwise the user chooses (see Audio handling). | MP4: AAC or MP3. WebM: Opus or Vorbis. Opus or FLAC in MP4 only if the user explicitly asks to keep it. |
 
-Nothing here is promised in general: the output options are shown only when the browser has just said it can encode them, and an input is refused when the browser cannot decode it. Different browsers and operating systems will differ. In the Chrome used for testing (153, Linux, no GPU) H.264, VP8, VP9 and AV1 can be encoded and decoded, **AAC cannot be encoded** and **HEVC cannot be decoded or encoded**.
+Nothing here is promised in general: the output options are shown only when the browser has just said it can encode them, and an input is refused when the browser cannot decode it. Different browsers and operating systems will differ. In the Chrome used for testing (153, Linux, no GPU) H.264, VP8, VP9 and AV1 can be encoded and decoded, **AAC cannot be encoded** and **HEVC cannot be decoded or encoded**. On the maintainer's Windows Chrome the unit, end-to-end and stress runs also passed; AAC encoding there was not separately recorded.
 
 ## Settings
 
@@ -41,7 +41,7 @@ Nothing here is promised in general: the output options are shown only when the 
 | Preset | Light, Balanced (default), Strong, Custom |
 | Video bitrate | Custom only: 100 to 50,000 kbps (whole numbers) |
 | Size | Original, plus 1080p, 720p, 480p and 360p **only if smaller than the video**. The number is the shorter side, so a portrait 1080×1920 video is "1080p". |
-| Audio | Keep audio, or Remove audio (video only) |
+| Audio | Keep audio (the default), Remove audio, and, only when it applies, **Keep the audio as it is, anyway** (Opus or FLAC in MP4 when the browser cannot encode AAC). The list follows the file, the format and the browser. |
 
 ### Bitrate presets (not quality levels)
 
@@ -65,16 +65,30 @@ Sizes keep the shape of the picture and both sides are made even (H.264 needs th
 
 ## Audio handling
 
-Audio is never dropped silently.
+Audio is never dropped silently, and the tool does not suggest that Opus or FLAC in MP4 will play everywhere: many MP4 players, TVs and editors cannot play it.
 
-| Situation | What happens |
-|---|---|
-| Output container can hold the audio codec | It is **copied unchanged** (no quality loss, fast). Typical: AAC in MP4, Opus in WebM. |
-| It cannot (e.g. AAC into WebM) and Opus can be encoded | Re-encoded to **Opus**. Stated beside the Audio setting before you press Compress, and again in the result. |
-| It cannot and cannot be re-encoded | Refused **before** processing, with the reason and the way out (choose the other format, or remove the audio). |
-| "Remove audio" | Removed, because you chose it. Labelled in the result ("audio removed"). |
-| No audio in the video | Nothing is added. |
-| More than one audio track | Only the main one is kept, and a note says so. |
+| Input audio | Output | What happens |
+|---|---|---|
+| AAC or MP3 | MP4 | Copied unchanged. No warning. |
+| Opus or Vorbis | WebM | Copied unchanged. No warning. |
+| Opus, FLAC or other | MP4, browser can encode AAC | Re-encoded to **AAC**. A warning beside the Audio setting (before Compress) and in the result says so. |
+| Opus, FLAC or other | MP4, no AAC encoder | **Blocked before processing**, with the reason. Choices: pick WebM (if the audio is Opus or Vorbis), **Keep the audio as it is, anyway** (explicit; shown with a compatibility warning), or Remove audio. Nothing is repackaged without the user choosing. |
+| AAC, MP3, FLAC or other | WebM | Re-encoded to **Opus** if the browser can encode it. Otherwise blocked with the same choices. |
+| Any | Remove audio | Removed because the user chose it, and labelled in the result. |
+| None | Any | Nothing is added. |
+| More than one audio track | Any | Only the main one is kept, and a note says so. |
+
+The output's tracks are verified against this plan whatever the choice (for example "Keep anyway" is verified to contain Opus).
+
+### Capability gate
+
+The page is refused only when `VideoEncoder` or `VideoDecoder` is missing, because every path needs the video codecs. `AudioDecoder` and `AudioEncoder` are checked per path:
+
+- Copying audio, videos without audio and removing audio need neither, so they work without them.
+- Re-encoding audio needs `AudioDecoder` and an encoder for the target codec. If `AudioDecoder` is missing the plan error says "it has no AudioDecoder" and offers Remove audio, or a format that can keep the audio as it is.
+- Audio that this browser cannot decode for another reason says so.
+
+This is covered by unit tests and by an end-to-end test that deletes `AudioDecoder` and `AudioEncoder` in Chrome. It is a simulation, not a test in a real browser without them.
 
 ## Track verification
 
@@ -101,18 +115,18 @@ After encoding, bytes are compared: smaller → **Compressed**; the same size or
 
 - **No batch.** One video at a time. Batch is deliberately not part of this release.
 - **Bitrate only.** No CRF, no target-file-size mode, no multi-pass.
-- **AAC cannot be encoded** in the test browser, so audio is copied, or re-encoded to Opus for WebM; MP4 with a non-MP4-compatible audio codec is refused rather than silently changed.
+- **AAC encoding depends on the browser.** It is not available in the Linux Chrome used for testing, so there Opus or FLAC audio cannot go into MP4 unless the user explicitly keeps it as it is (with a warning) or removes it.
 - **HEVC (H.265)** videos, common from phones, are refused where the browser cannot decode them, with a message. A browser that can decode HEVC (some Safari and hardware-enabled Chrome and Edge builds) may accept them; the tool only reports what the browser says.
 - **Files over 1 GB are refused.** The finished video is held in memory until downloaded. The 1 GB limit is a cautious choice, **not a measured one**: the largest input tested was about 100 MB (a 20 s 4K clip). Phones and low-memory devices may fail well before that; the encoder, not Nexaris, is the limit.
 - **Speed depends on the device.** In the test environment (2 CPU cores, no GPU, software encoding) a 20 s 4K clip took about 25 s to encode to 1080p, and a 30 s 1080p clip about 8 s to 720p. A device with hardware encoding may be faster; a weaker one slower. These are measurements, not targets.
 - **Memory.** The JavaScript heap stayed at 3–6 MB in the tests (video data lives outside it). Total browser memory (Chrome RSS) rose by roughly 0.75 GB during the 4K job and stayed high afterwards; across 18 repeated jobs it drifted up by tens of MB. That is consistent with Chrome keeping memory for reuse, but the tests cannot tell that apart from a leak, and the tool makes no claim either way.
 - **Rotation, variable frame rate, multiple video tracks, subtitles and chapters** were not specifically tested; subtitles and metadata are not carried over.
-- **Browsers.** Tested in Chrome 153 only (see [testing.md](testing.md)). Firefox (130+) and Safari (16.4+) have WebCodecs video encoding in principle but were **not tested**; Safari can encode audio only from version 26. Where WebCodecs is missing the page says so instead of offering a tool that will not work.
+- **Browsers.** Tested in Chrome 153 only (see [testing.md](testing.md)). Firefox, Safari and mobile browsers were **not tested** and no support is claimed for them. The tool reports what the browser says it can do: if the video codecs are missing it says so, and if only audio codecs are missing only the audio re-encoding paths are blocked.
 
 ## Dependency and licence
 
 - `mediabunny` **1.66.5**, licence **MPL-2.0**, no runtime dependencies (the npm manifest lists only type packages).
-- MPL-2.0 is file-level copyleft: its notices must be kept and changes to Mediabunny's own files published; it does not affect Nexaris' own code. Mediabunny is bundled unmodified by Vite into one lazy chunk. The minifier removes the licence header from that chunk (an attempt to keep it with Vite's `legalComments` option had no effect), so the notice, the licence text and the link to the source are published at `/licenses/mediabunny.txt` (from `public/licenses/mediabunny.txt`), which is how the MPL-2.0 notice and source-availability requirement are met. Update that file when the version changes.
+- MPL-2.0 is file-level copyleft: its notices must be kept and changes to Mediabunny's own files published; it does not affect Nexaris' own code. Mediabunny is bundled unmodified by Vite into one lazy chunk. The minifier removes the licence header from that chunk (an attempt to keep it with Vite's `legalComments` option had no effect), so the notice, the licence text and the link to the source are published at `/licenses/mediabunny.txt` (from `public/licenses/mediabunny.txt`), and the site footer links to it ("Open-source licences") on every page, so it is discoverable. The file alone would not be: it is the footer link, together with the file, that exposes the notice, and the footer is rendered by the site script, not static HTML, so it needs JavaScript; a unit test and an end-to-end test check the link and the published file in the production build. This is the project's reading of MPL-2.0 §3.2, not legal advice. Update that file when the version changes.
 - No FFmpeg, no `@mediabunny/*` extension packages.
 
 | | Raw | gzip | brotli |

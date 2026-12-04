@@ -7,7 +7,7 @@ import { inspectVideoFile, describeInfo, formatDuration } from '../src/lib/video
 import { ToolError, isAbortError } from '../src/utils/errors.js'
 import { createFakeEngine, fakeVideoFile } from './helpers/fake-video-engine.js'
 
-const env = { hasWebCodecs: () => true }
+const env = { hasVideoCodecs: () => true, hasAudioDecoder: () => true }
 const settings = (extra = {}) => ({ format: 'mp4', preset: 'balanced', customBitrate: 1500, resolution: 'original', audio: 'keep', ...extra })
 async function setup(options, file = fakeVideoFile({}, { bytes: 50_000 })) {
   const fake = createFakeEngine(options)

@@ -33,7 +33,13 @@ export function createFooter() {
           ),
         ),
       ),
-      h('p', { class: 'footer-legal' }, `© ${new Date().getFullYear()} Nexaris`),
+      h(
+        'p',
+        { class: 'footer-legal' },
+        `© ${new Date().getFullYear()} Nexaris · `,
+        // Mediabunny (MPL-2.0) is part of the Video Compressor; its notice and source link live here.
+        h('a', { href: '/licenses/mediabunny.txt' }, 'Open-source licences'),
+      ),
     ),
   )
 }

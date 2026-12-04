@@ -72,7 +72,7 @@ Recorded 2026-12-03 on Chrome 153 (Linux, 2 cores, no GPU), Node 22, for the Vid
 
 | Suite | Result |
 |---|---|
-| Unit tests | 338 passed, 0 failed |
+| Unit tests | 359 passed, 0 failed on Linux. On Windows one test (`tests/zip.test.js`, the `unzip` check) is skipped because the `unzip` tool is not installed there. |
 | Browser tests (`run.mjs`) | 281 passed, 0 failed |
 | Fixture tests (`fixture.mjs`) | 13 passed, 0 failed |
 | Foundation tests (`foundation.mjs`) | 191 passed, 0 failed |

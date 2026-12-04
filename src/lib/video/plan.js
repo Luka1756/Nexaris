@@ -11,6 +11,45 @@ import { bitrateForPreset, outputDimensions, validateCustomBitrate } from './pre
 /** The share of the original video bitrate a preset may use at an unchanged size (a preset above that cannot save space). */
 const SAME_SIZE_BITRATE_CAP = 0.9
 
+/** Why the video track alone rules out compression, or '' when it does not. Does not depend on the settings. */
+export function videoBlocker(info) {
+  const video = info.video
+  if (!video) return 'This file has no video track, so there is nothing to compress.'
+  if (!video.decodable) {
+    return video.codec === 'hevc'
+      ? 'This video uses H.265 (HEVC), which this browser cannot decode, so it cannot be compressed here. Try a different browser, or convert the video to H.264 first.'
+      : video.codec
+        ? `This video uses ${codecName(video.codec)}, which this browser cannot decode, so it cannot be compressed here.`
+        : 'The video codec could not be identified, so this video cannot be compressed here.'
+  }
+  if (!(video.width > 0 && video.height > 0)) return 'The picture size of this video could not be read.'
+  return ''
+}
+
+/**
+ * The audio choices to offer for this file and output format. "Keep audio" and "Remove audio" are always
+ * there; "keep anyway" appears only when the audio cannot be kept in a compatible form and cannot be
+ * re-encoded, so the user can make an informed choice instead of the tool deciding.
+ */
+export function audioChoices({ info, format, capabilities }) {
+  const choices = [
+    { value: 'keep', label: 'Keep audio' },
+    { value: 'remove', label: 'Remove audio (video only)' },
+  ]
+  const container = capabilities?.containers?.[format]
+  const audio = info?.audio
+  if (container && audio && !container.audioCompatible.includes(audio.codec) && container.audioCopy.includes(audio.codec) && !canReencode(container, audio, capabilities)) {
+    choices.splice(1, 0, { value: 'copy-anyway', label: `Keep ${codecName(audio.codec)} audio as it is, anyway` })
+  }
+  return choices
+}
+
+/** Why the container is not a good home for this audio: it cannot hold it at all, or players often cannot play it. */
+const problem = (container, codec, containerName) =>
+  container.audioCopy.includes(codec) ? `${containerName} players often cannot play` : `${containerName} cannot hold`
+
+const canReencode = (container, audio, capabilities) => container.audioEncode.length > 0 && audio.decodable && capabilities.audioDecode !== false
+
 /**
  * settings: { format: 'mp4'|'webm', preset, customBitrate (kbps), resolution, audio: 'keep'|'remove' }
  * Returns { ok, errors: [text], warnings: [text], plan }.
@@ -33,22 +72,9 @@ export function planConversion({ info, settings, capabilities }) {
 
   // ── Video ────────────────────────────────────────────────
   const video = info.video
-  if (!video) {
-    fail('This file has no video track, so there is nothing to compress.')
-    return { ok: false, errors, warnings, plan: null }
-  }
-  if (!video.decodable) {
-    fail(
-      video.codec === 'hevc'
-        ? 'This video uses H.265 (HEVC), which this browser cannot decode, so it cannot be compressed here. Try a different browser, or convert the video to H.264 first.'
-        : video.codec
-          ? `This video uses ${codecName(video.codec)}, which this browser cannot decode, so it cannot be compressed here.`
-          : 'The video codec could not be identified, so this video cannot be compressed here.',
-    )
-    return { ok: false, errors, warnings, plan: null }
-  }
-  if (!(video.width > 0 && video.height > 0)) {
-    fail('The picture size of this video could not be read.')
+  const blocker = videoBlocker(info)
+  if (blocker) {
+    fail(blocker)
     return { ok: false, errors, warnings, plan: null }
   }
 
@@ -75,23 +101,44 @@ export function planConversion({ info, settings, capabilities }) {
   }
 
   // ── Audio ────────────────────────────────────────────────
+  // Policy: audio the container's players handle well is copied as it is. Audio that the container can
+  // hold but players often cannot play (Opus or FLAC in MP4) is re-encoded to the container's standard
+  // codec when this browser can, and otherwise the user decides: another format, keeping it anyway, or
+  // removing it. It is never repackaged or dropped without that being said.
   let audio
   if (settings.audio === 'remove') {
     audio = { action: 'remove', codec: null }
     if (info.audio) warnings.push('Audio will be removed, as you chose. The result will have no sound.')
   } else if (!info.audio) {
     audio = { action: 'none', codec: null }
-  } else if (container.audioCopy.includes(info.audio.codec)) {
+  } else if (container.audioCompatible.includes(info.audio.codec) && settings.audio !== 'copy-anyway') {
     audio = { action: 'copy', codec: info.audio.codec }
-  } else if (container.audioEncode.length > 0 && info.audio.decodable) {
+  } else if (settings.audio === 'copy-anyway' && container.audioCopy.includes(info.audio.codec)) {
+    audio = { action: 'copy', codec: info.audio.codec }
+    if (!container.audioCompatible.includes(info.audio.codec)) {
+      const safer = Object.keys(CONTAINERS).find((id) => id !== settings.format && capabilities.containers[id]?.available && capabilities.containers[id].audioCompatible.includes(info.audio.codec))
+      warnings.push(
+        `${codecName(info.audio.codec)} audio is kept as it is, as you chose. Many ${containerName} players and devices cannot play ${codecName(info.audio.codec)} in ${containerName}, so the sound may be missing there.` +
+          (safer ? ` ${CONTAINERS[safer].name} output keeps it without that risk.` : ''),
+      )
+    }
+  } else if (canReencode(container, info.audio, capabilities)) {
     audio = { action: 'transcode', codec: container.audioEncode[0] }
-    warnings.push(`The audio is ${codecName(info.audio.codec)}, which ${containerName} cannot hold. It will be re-encoded to ${codecName(audio.codec)}.`)
+    warnings.push(`The audio is ${codecName(info.audio.codec)}, which ${problem(container, info.audio.codec, containerName)}. It will be re-encoded to ${codecName(audio.codec)}.`)
   } else {
-    const other = Object.keys(CONTAINERS).find((id) => id !== settings.format && capabilities.containers[id]?.available && capabilities.containers[id].audioCopy.includes(info.audio.codec))
+    const target = container.audioEncode.length > 0 ? null : (settings.format === 'mp4' ? 'AAC' : 'Opus')
+    const why = !capabilities.audioDecode
+      ? 'this browser cannot decode audio (it has no AudioDecoder)'
+      : !info.audio.decodable
+        ? 'this browser cannot decode it'
+        : `this browser cannot encode ${target}`
+    const options = []
+    const other = Object.keys(CONTAINERS).find((id) => id !== settings.format && capabilities.containers[id]?.available && capabilities.containers[id].audioCompatible.includes(info.audio.codec))
+    if (other) options.push(`choose ${CONTAINERS[other].name} output, which keeps it as it is`)
+    if (container.audioCopy.includes(info.audio.codec)) options.push(`choose “Keep ${codecName(info.audio.codec)} audio as it is, anyway” (it may be silent in some players)`)
+    options.push('remove the audio to get a video-only file')
     fail(
-      `The audio in this video is ${codecName(info.audio.codec)}, which ${containerName} cannot hold, and this browser cannot re-encode it.` +
-        (other ? ` Choose ${CONTAINERS[other].name} output to keep the audio as it is,` : '') +
-        `${other ? ' or' : ' Choose'} remove the audio to get a video-only file.`,
+      `The audio in this video is ${codecName(info.audio.codec)}, which ${problem(container, info.audio.codec, containerName)}, and ${why}, so it cannot be converted. You can ${options.join(', or ')}.`,
     )
   }
   if (info.extraAudio > 0 && settings.audio !== 'remove') {

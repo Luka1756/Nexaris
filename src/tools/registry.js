@@ -187,14 +187,14 @@ export const TOOLS = [
     status: 'available',
     help: {
       steps: [
-        'Add one MP4 or WebM video by dragging it in or choosing it from your device.',
+        'Add an MP4 or WebM video by dragging it in or choosing it from your device.',
         'Pick a preset (or set a bitrate), a smaller size if you want one, and whether to keep the audio.',
         'Press Compress. Watch the progress, cancel any time, then compare the two videos and download the result.',
       ],
       notes: [
         'Presets set a bitrate target, not a quality level or a file size. How much a video shrinks depends on the video, so every result is measured against the original.',
         'If the compressed version is not smaller, your original is kept and the result says so.',
-        'Audio is copied unchanged when the format can hold it. If it cannot, you are told before anything is processed. Nothing is dropped silently.',
+        'Audio that players handle well (AAC or MP3 in MP4, Opus or Vorbis in WebM) is copied unchanged. Other audio is re-encoded when your browser can, and otherwise you choose: another format, keep it anyway, or remove it. Nothing is dropped silently.',
         'Which formats are offered depends on your browser. Videos in H.265 (HEVC) cannot be read by most browsers and are refused with a message.',
         'The finished file is held in memory until you download it, so very large videos can be slow or fail on devices with little memory. Files over 1 GB are refused.',
       ],
@@ -205,7 +205,7 @@ export const TOOLS = [
         },
         {
           q: 'Why does it need a modern browser?',
-          a: 'It uses the WebCodecs feature of your browser to encode video. If your browser does not have it, the tool says so instead of pretending to work.',
+          a: 'It uses the WebCodecs video encoder and decoder built into your browser. If they are missing, the tool says so instead of pretending to work. Re-encoding audio needs more of WebCodecs; when that is missing, only that step is unavailable and you can keep or remove the audio.',
         },
         {
           q: 'Will the result match the quality of the original?',
