@@ -236,8 +236,11 @@ try {
   // ── 6b. Licence notice, metadata styling, no-AudioDecoder browsers ───
   {
     const page = await open()
-    const link = page.locator('footer a[href="/licenses/mediabunny.txt"]')
-    check('the footer links to the open-source licences', (await link.count()) === 1 && /licen[cs]es/i.test(await link.textContent()))
+    const link = page.locator('footer a[href="/licenses/"]')
+    check('the footer links to the open-source licences page', (await link.count()) === 1 && /licen[cs]es/i.test(await link.textContent()))
+    await link.click()
+    await page.waitForURL('**/licenses/')
+    check('that page links the Mediabunny licence text file', (await page.locator('a[href="/licenses/mediabunny.txt"]').count()) >= 1 && (await page.locator('[data-testid=licence-mediabunny]').innerText()).includes('github.com/Vanilagy/mediabunny'))
     const response = await page.request.get(site.url + '/licenses/mediabunny.txt')
     const licenceText = await response.text()
     check('the licence link resolves in the production build', response.status() === 200 && /Mozilla Public License/.test(licenceText) && licenceText.includes('github.com/Vanilagy/mediabunny') && licenceText.includes('Mediabunny'), String(response.status()))
@@ -245,7 +248,7 @@ try {
     const assets = path.join(DIST, 'assets')
     const { readdir } = await import('node:fs/promises')
     const scripts = await Promise.all((await readdir(assets)).filter((f) => f.endsWith('.js')).map((f) => readFile(path.join(assets, f), 'utf8')))
-    check('the built site script that renders the footer contains the licence link', scripts.some((t) => t.includes('/licenses/mediabunny.txt')))
+    check('the built site script that renders the footer contains the licences link', scripts.some((t) => t.includes('/licenses/') && t.includes('Open-source licences')))
     check('the published licence file is in dist', (await readFile(path.join(DIST, 'licenses/mediabunny.txt'), 'utf8')).includes('Mozilla Public License'))
     await page.context().close()
   }

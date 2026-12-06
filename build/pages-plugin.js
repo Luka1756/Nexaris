@@ -12,6 +12,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getPages, resolvePage, PRIMARY_NAV, SITE_NAME } from '../src/site.js'
+import { THEME_BOOT_SCRIPT } from '../src/utils/theme-boot.js'
 
 const HEAD_PLACEHOLDER = '<!--nexaris:head-->'
 const FALLBACK_PLACEHOLDER = '<!--nexaris:fallback-->'
@@ -23,9 +24,18 @@ const escapeHtml = (value) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
+// Fonts used above the fold on every page. IBM Plex Mono is not preloaded (small technical details only).
+const PRELOADED_FONTS = ['inter-latin-wght-normal.woff2', 'space-grotesk-latin-wght-normal.woff2']
+
 function renderHead(page, siteUrl) {
   const absoluteUrl = siteUrl ? `${siteUrl}${page.path}` : ''
   const tags = [
+    // First, so a saved Light or Dark choice is applied before anything is painted.
+    `<script>${THEME_BOOT_SCRIPT}</script>`,
+    '<meta name="color-scheme" content="light dark" />',
+    '<meta name="theme-color" content="#f0eaf6" media="(prefers-color-scheme: light)" />',
+    '<meta name="theme-color" content="#21172f" media="(prefers-color-scheme: dark)" />',
+    ...PRELOADED_FONTS.map((file) => `<link rel="preload" href="/fonts/${file}" as="font" type="font/woff2" crossorigin />`),
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(page.description)}" />`,
     page.indexable ? '' : '<meta name="robots" content="noindex" />',
@@ -52,6 +62,12 @@ function renderHelp(help) {
   ].join('')
 }
 
+function renderLinks(links) {
+  if (!links?.length) return ''
+  const items = links.map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`).join('')
+  return `<h2>Licence texts</h2><ul>${items}</ul>`
+}
+
 function renderFallback(page) {
   const links = PRIMARY_NAV.map(
     (item) => `<li><a href="${escapeHtml(item.path)}">${escapeHtml(item.label)}</a></li>`,
@@ -61,6 +77,7 @@ function renderFallback(page) {
     `<h1>${escapeHtml(page.heading)}</h1>`,
     `<p>${escapeHtml(page.description)}</p>`,
     renderHelp(page.help),
+    renderLinks(page.fallbackLinks),
     `<nav aria-label="Main"><ul>${links}</ul></nav>`,
     '<noscript><p>Nexaris needs JavaScript to run its tools.</p></noscript>',
     '</main>',

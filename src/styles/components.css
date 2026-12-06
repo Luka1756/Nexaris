@@ -1,3 +1,37 @@
+/* ── Theme toggle ─────────────────────────────────────── */
+
+.theme-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.theme-option {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--duration-fast), color var(--duration-fast);
+}
+
+.theme-option:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.theme-option[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 /* ── Buttons ──────────────────────────────────────────── */
 
 .button {
@@ -28,7 +62,7 @@
 .button-secondary {
   background: var(--bg);
   color: var(--text);
-  border-color: var(--border);
+  border-color: var(--border-strong);
 }
 
 .button-secondary:hover {
@@ -43,7 +77,7 @@
   width: 2.5rem;
   height: 2.5rem;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -156,7 +190,7 @@
 }
 
 .tool-card-title a:focus-visible::after {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -245,7 +279,7 @@
 }
 
 .category-card h3 a:focus-visible::after {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -279,7 +313,7 @@
   width: 100%;
   height: 2.5rem;
   padding: 0 var(--space-3) 0 2.375rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
@@ -291,7 +325,7 @@
 }
 
 .search-input:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 0;
   border-color: var(--accent);
 }
@@ -308,7 +342,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow);
 }
 
 @media (min-width: 56rem) {
@@ -370,4 +404,56 @@
   color: var(--bg);
   font-size: 0.9375rem;
   pointer-events: none;
+}
+
+/* ── Licences page ────────────────────────────────────── */
+
+.licences-page > h1 {
+  margin-bottom: var(--space-4);
+}
+
+.licence-entry {
+  max-width: 48rem;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.licence-entry h2 {
+  margin-bottom: var(--space-2);
+}
+
+.licence-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0;
+}
+
+.licence-facts dt {
+  color: var(--text-muted);
+}
+
+.licence-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.licence-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.licence-text {
+  max-height: 24rem;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-4);
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
 }

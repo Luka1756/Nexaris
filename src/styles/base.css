@@ -19,10 +19,11 @@ html {
 body {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 1rem;
+  font-size: var(--text-base);
   line-height: 1.6;
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -41,24 +42,34 @@ ul {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
 h1 {
-  font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  font-size: var(--text-3xl);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
 }
 
 h2 {
-  font-size: 1.5rem;
-  font-weight: 650;
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 h3 {
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   font-weight: 600;
+}
+
+/* Technical details (code, keys) use the monospace face. */
+code,
+kbd,
+samp {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
 }
 
 a {
@@ -75,7 +86,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

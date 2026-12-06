@@ -20,6 +20,7 @@ const CONTENT_TYPES = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain',
+  '.woff2': 'font/woff2',
   '.xml': 'application/xml',
   '.wasm': 'application/wasm', // WebAssembly.instantiateStreaming refuses any other type
 }

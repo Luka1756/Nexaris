@@ -25,6 +25,8 @@ import {
   ImageUp,
   Info,
   Menu,
+  Monitor,
+  Moon,
   Merge,
   Minimize2,
   Music,
@@ -39,6 +41,7 @@ import {
   Sparkles,
   Split,
   Star,
+  Sun,
   X,
 } from 'lucide'
 
@@ -67,6 +70,8 @@ const ICONS = {
   Menu,
   Merge,
   Minimize2,
+  Monitor,
+  Moon,
   Music,
   Palette,
   Pencil,
@@ -79,6 +84,7 @@ const ICONS = {
   Sparkles,
   Split,
   Star,
+  Sun,
   X,
 }
 

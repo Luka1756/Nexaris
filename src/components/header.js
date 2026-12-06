@@ -2,6 +2,7 @@ import { PRIMARY_NAV } from '../site.js'
 import { h } from '../utils/dom.js'
 import { icon } from './icons.js'
 import { createSearch } from './search.js'
+import { createThemeToggle } from './theme-toggle.js'
 
 export const createWordmark = () => h('a', { class: 'wordmark', href: '/', 'aria-label': 'Nexaris home' }, 'Nex', h('span', {}, 'aris'))
 
@@ -53,6 +54,6 @@ export function createHeader(page) {
   return h(
     'header',
     { class: 'site-header' },
-    h('div', { class: 'container header-inner' }, createWordmark(), toggle, createSearch(), nav),
+    h('div', { class: 'container header-inner' }, createWordmark(), createThemeToggle(), toggle, createSearch(), nav),
   )
 }

@@ -2,6 +2,7 @@
 // Pure data and helpers, shared by the browser app and the build-time page generator.
 
 import { CATEGORIES, TOOLS, isAvailable, toolPath } from './tools/registry.js'
+import { LICENCES } from './licenses.js'
 
 export const SITE_NAME = 'Nexaris'
 export const TAGLINE = 'Create. Convert. Simplify.'
@@ -58,6 +59,17 @@ export function getPages() {
       description: 'Your saved tools, stored in this browser.',
       // The content depends on this browser's saved data, so it is not useful to index.
       indexable: false,
+    },
+    {
+      id: 'licenses',
+      kind: 'licenses',
+      path: '/licenses/',
+      heading: 'Open-source licences',
+      title: `Open-source licences – ${SITE_NAME}`,
+      description: 'Licences, copyright notices and source links for the open-source software and fonts used by Nexaris.',
+      indexable: true,
+      // Plain links to the licence text files, so the notices are reachable without JavaScript.
+      fallbackLinks: LICENCES.map((entry) => ({ label: `${entry.name} (${entry.licence})`, href: entry.file })),
     },
     ...TOOLS.filter(isAvailable).map((tool) => ({
       id: tool.id,

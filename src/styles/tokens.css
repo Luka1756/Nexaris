@@ -1,29 +1,47 @@
-/* Design tokens. Change colours, spacing and type here, not in components. */
+/* Design tokens. Change colours, spacing and type here, not in components.
+ *
+ * Three layers:
+ *   1. Primitives: the brand palette and nothing else. Components never use these directly.
+ *   2. Semantic tokens: what a colour is FOR (--bg, --text, --accent...). Defined once per theme.
+ *   3. Scales: type, space, radius and motion, shared by both themes.
+ *
+ * Themes. Light is the default. Dark applies when <html data-theme="dark"> is set (the user chose
+ * Dark) or, with no choice saved (System), when the operating system prefers dark. The dark block
+ * therefore appears twice, and tests/theme-tokens.test.js fails if the two copies ever differ.
+ * <html data-theme="light"> pins Light even when the system prefers dark.
+ *
+ * Contrast is checked by tests/theme-tokens.test.js for every text/background, control and focus
+ * pair listed there. Rules that keep it true:
+ *   - Electric Pear and Soft Coral (--highlight, --accent-2) are decorative FILLS in light mode.
+ *     They are never text, icon or border colours there (they fail contrast on Lilac Mist).
+ *   - Royal Violet is never text on Midnight Plum (2.7:1); dark mode uses Lavender for that.
+ *   - --border is decorative. Anything the user must see to operate (inputs, buttons) uses
+ *     --border-strong, which is at least 3:1 against both backgrounds.
+ */
 
 :root {
-  color-scheme: light dark;
+  /* 1. Primitives (the Nexaris palette) */
+  --plum: #21172f; /* Midnight Plum */
+  --plum-deep: #2e2340; /* Deep Surface */
+  --violet: #7045c5; /* Royal Violet */
+  --lavender: #b69ae8; /* Lavender */
+  --mist: #f0eaf6; /* Lilac Mist */
+  --pear: #d5f078; /* Electric Pear */
+  --coral: #f18b79; /* Soft Coral */
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* 3. Scales shared by both themes */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
-  --bg: #ffffff;
-  --surface: #f6f8fa;
-  --border: #d0d7de;
-  --text: #1f2328;
-  --text-muted: #59636e;
-
-  /* Restrained cyan accent. #0e7490 gives 5.4:1 against white (WCAG AA for text). */
-  --accent: #0e7490;
-  --accent-hover: #155e75;
-  --accent-soft: #ecfeff;
-  --on-accent: #ffffff;
-
-  /* Status colours. Text on --surface/--bg meets WCAG AA in both themes. */
-  --danger: #b42318;
-  --danger-soft: #fef3f2;
-  --success: #067647;
-  --success-soft: #ecfdf3;
-  --warning: #8a4b08;
-  --warning-soft: #fffaeb;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --text-hero: clamp(2.75rem, 1.6rem + 6vw, 6rem);
 
   --radius: 8px;
   --radius-sm: 6px;
@@ -39,28 +57,118 @@
 
   --container: 70rem;
   --gutter: 1rem;
+
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 2. Semantic tokens: Light (Lilac Mist foundation) */
+  color-scheme: light dark;
+
+  --bg: var(--mist);
+  --surface: #faf7fd; /* raised: cards, panels, inputs */
+  --surface-2: #e5dcf0; /* sunken or hovered areas */
+  --border: #cfc3df; /* decorative dividers */
+  --border-strong: #85749e; /* control outlines, 3:1 or more */
+  --text: var(--plum);
+  --text-muted: #5c4d75;
+
+  --accent: var(--violet); /* links, icons, primary fills */
+  --accent-hover: #5b34a8;
+  --accent-soft: #ede5f8; /* tinted background for selected or current items */
+  --on-accent: #ffffff;
+  --focus: var(--violet);
+
+  /* Decorative fills only in light mode (see the rules above). */
+  --highlight: var(--pear);
+  --on-highlight: var(--plum);
+  --accent-2: var(--coral);
+  --on-accent-2: var(--plum);
+
+  --danger: #a8200f;
+  --danger-soft: #fbe9e5;
+  --success: #0b6b3a;
+  --success-soft: #e2f3e8;
+  --warning: #7a4a00;
+  --warning-soft: #fbefd3;
+
+  --shadow: 0 8px 24px rgba(33, 23, 47, 0.14);
+  --scrim: rgba(33, 23, 47, 0.55);
+  --media-bg: #000000;
 }
 
+/* Dark theme, chosen explicitly. Keep identical to the System block below (a test checks). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: var(--plum);
+  --surface: var(--plum-deep);
+  --surface-2: #3a2d50;
+  --border: #4a3b63;
+  --border-strong: #8c79b0;
+  --text: var(--mist);
+  --text-muted: #c2b6d6;
+
+  --accent: var(--lavender);
+  --accent-hover: #cdb8f2;
+  --accent-soft: #3b2d58;
+  --on-accent: var(--plum);
+  --focus: var(--pear);
+
+  --highlight: var(--pear);
+  --on-highlight: var(--plum);
+  --accent-2: var(--coral);
+  --on-accent-2: var(--plum);
+
+  --danger: var(--coral);
+  --danger-soft: #3f2530;
+  --success: #8fdda6;
+  --success-soft: #1f3a33;
+  --warning: #f2c46d;
+  --warning-soft: #3f3322;
+
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(10, 6, 16, 0.7);
+}
+
+/* System (the default): follow the operating system unless a theme was chosen. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1117;
-    --surface: #151b23;
-    --border: #2d333b;
-    --text: #e6edf3;
-    --text-muted: #9aa4b0;
+  :root:not([data-theme]) {
+    color-scheme: dark;
 
-    --accent: #22d3ee;
-    --accent-hover: #67e8f9;
-    --accent-soft: rgba(34, 211, 238, 0.1);
-    --on-accent: #042f3a;
+    --bg: var(--plum);
+    --surface: var(--plum-deep);
+    --surface-2: #3a2d50;
+    --border: #4a3b63;
+    --border-strong: #8c79b0;
+    --text: var(--mist);
+    --text-muted: #c2b6d6;
 
-    --danger: #ff8a80;
-    --danger-soft: rgba(255, 138, 128, 0.1);
-    --success: #4ade80;
-    --success-soft: rgba(74, 222, 128, 0.1);
-    --warning: #fbbf24;
-    --warning-soft: rgba(251, 191, 36, 0.1);
+    --accent: var(--lavender);
+    --accent-hover: #cdb8f2;
+    --accent-soft: #3b2d58;
+    --on-accent: var(--plum);
+    --focus: var(--pear);
+
+    --highlight: var(--pear);
+    --on-highlight: var(--plum);
+    --accent-2: var(--coral);
+    --on-accent-2: var(--plum);
+
+    --danger: var(--coral);
+    --danger-soft: #3f2530;
+    --success: #8fdda6;
+    --success-soft: #1f3a33;
+    --warning: #f2c46d;
+    --warning-soft: #3f3322;
+
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --scrim: rgba(10, 6, 16, 0.7);
   }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 @media (min-width: 48rem) {

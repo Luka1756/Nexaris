@@ -23,7 +23,11 @@ test('licence file: states the Mediabunny version that package.json depends on',
   assert.ok(licence.includes(declared), `licence notice mentions ${declared}`)
 })
 
-test('footer: links to the licence file, so the notice is reachable from every page', () => {
+test('footer: links to the licences page, which carries the Mediabunny notice and links its text file', () => {
   const footer = read('../src/components/footer.js')
-  assert.match(footer, /href: '\/licenses\/mediabunny\.txt'/)
+  assert.match(footer, /href: '\/licenses\/'/)
+  const data = read('../src/licenses.js')
+  assert.match(data, /id: 'mediabunny'/)
+  assert.match(data, /file: '\/licenses\/mediabunny\.txt'/)
+  assert.match(data, /source: 'https:\/\/github\.com\/Vanilagy\/mediabunny'/)
 })
