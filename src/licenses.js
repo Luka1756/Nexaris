@@ -46,4 +46,14 @@ export const LICENCES = [
     source: 'https://github.com/IBM/plex',
     file: '/licenses/OFL-IBMPlexMono.txt',
   },
+  {
+    id: 'lucide',
+    name: 'Lucide',
+    version: '1.73.0',
+    use: 'The icons shown throughout the site. Bundled into the site script (only the icons in use). Some Lucide icons derive from the Feather project and are under the MIT licence, which the same file includes.',
+    licence: 'ISC License (with an MIT notice for icons derived from Feather)',
+    copyright: 'Copyright (c) 2026 Lucide Icons and Contributors',
+    source: 'https://github.com/lucide-icons/lucide',
+    file: '/licenses/lucide.txt',
+  },
 ]

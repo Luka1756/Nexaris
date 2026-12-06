@@ -181,10 +181,10 @@ try {
     await page.locator('footer a', { hasText: 'Open-source licences' }).click()
     await page.waitForURL('**/licenses/')
     check('the footer link opens /licenses/', new URL(page.url()).pathname === '/licenses/' && (await page.locator('h1').innerText()) === 'Open-source licences')
-    for (const id of ['mediabunny', 'inter', 'space-grotesk', 'ibm-plex-mono']) check(`entry shown: ${id}`, (await page.locator(`[data-testid=licence-${id}]`).count()) === 1)
+    for (const id of ['mediabunny', 'inter', 'space-grotesk', 'ibm-plex-mono', 'lucide']) check(`entry shown: ${id}`, (await page.locator(`[data-testid=licence-${id}]`).count()) === 1)
     const entry = (id) => page.locator(`[data-testid=licence-${id}]`)
     check('Mediabunny: MPL-2.0, version, source link', /Mozilla Public License 2\.0/.test(await entry('mediabunny').innerText()) && /1\.66\.5/.test(await entry('mediabunny').innerText()) && (await entry('mediabunny').locator('a[href="https://github.com/Vanilagy/mediabunny"]').count()) === 1)
-    for (const [id, file, marker] of [['mediabunny', 'mediabunny.txt', 'Mozilla Public License'], ['inter', 'OFL-Inter.txt', 'SIL OPEN FONT LICENSE Version 1.1'], ['space-grotesk', 'OFL-SpaceGrotesk.txt', 'SIL OPEN FONT LICENSE Version 1.1'], ['ibm-plex-mono', 'OFL-IBMPlexMono.txt', 'SIL OPEN FONT LICENSE Version 1.1']]) {
+    for (const [id, file, marker] of [['mediabunny', 'mediabunny.txt', 'Mozilla Public License'], ['inter', 'OFL-Inter.txt', 'SIL OPEN FONT LICENSE Version 1.1'], ['space-grotesk', 'OFL-SpaceGrotesk.txt', 'SIL OPEN FONT LICENSE Version 1.1'], ['ibm-plex-mono', 'OFL-IBMPlexMono.txt', 'SIL OPEN FONT LICENSE Version 1.1'], ['lucide', 'lucide.txt', 'ISC License']]) {
       const response = await page.request.get(`${site.url}/licenses/${file}`)
       const body = await response.text()
       check(`${file}: reachable as plain text with the licence`, response.status() === 200 && /text\/plain/.test(response.headers()['content-type']) && body.includes(marker), String(response.status()))
@@ -192,14 +192,16 @@ try {
       await entry(id).locator('summary').click()
       await page.waitForFunction((testid) => !/Loading/.test(document.querySelector(`[data-testid=licence-${testid}] pre`).textContent), id)
       const shown = await entry(id).locator('pre').textContent()
-      check(`${id}: the full text is readable on the page, identical to the file`, shown.replace(/\s+/g, ' ').trim() === body.replace(/\s+/g, ' ').trim() && shown.length > 4000, `${shown.length} vs ${body.length}`)
+      check(`${id}: the full text is readable on the page, identical to the file`, shown.replace(/\s+/g, ' ').trim() === body.replace(/\s+/g, ' ').trim() && shown.length > (id === 'lucide' ? 3000 : 4000), `${shown.length} vs ${body.length}`)
     }
+    const lucideText = await entry('lucide').locator('pre').textContent()
+    check('Lucide: the full ISC text and the Feather MIT notice are readable on the page', /Permission to use, copy, modify, and\/or distribute/.test(lucideText) && /The MIT License \(MIT\)/.test(lucideText) && /Cole Bemis/.test(lucideText))
     check('IBM Plex Mono shows its Reserved Font Name notice', /Reserved Font Name "Plex"/.test(await entry('ibm-plex-mono').locator('pre').textContent()))
     check('the page and its licence texts caused no external requests or errors', page.external.length === 0 && page.errors.length === 0, page.external.join() + page.errors.join())
     await page.context_.close()
 
     const html = await readFile(path.join(DIST, 'licenses/index.html'), 'utf8')
-    check('the static HTML of /licenses/ has the heading and a link to every licence text, without JavaScript', html.includes('<h1>Open-source licences</h1>') && ['mediabunny.txt', 'OFL-Inter.txt', 'OFL-SpaceGrotesk.txt', 'OFL-IBMPlexMono.txt'].every((f) => html.includes(`href="/licenses/${f}"`)))
+    check('the static HTML of /licenses/ has the heading and a link to every licence text, without JavaScript', html.includes('<h1>Open-source licences</h1>') && ['mediabunny.txt', 'OFL-Inter.txt', 'OFL-SpaceGrotesk.txt', 'OFL-IBMPlexMono.txt', 'lucide.txt'].every((f) => html.includes(`href="/licenses/${f}"`)))
     check('and it is indexable', !html.includes('name="robots" content="noindex"'))
     const nojs = await browser.newContext({ javaScriptEnabled: false })
     const plain = await nojs.newPage()

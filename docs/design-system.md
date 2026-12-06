@@ -46,7 +46,7 @@ Inter and Space Grotesk are preloaded in the page head; Plex Mono is not (it loa
 
 ## Licences
 
-All three fonts are SIL OFL 1.1. `/licenses/` (`src/pages/licenses.js`, data in `src/licenses.js`) lists Mediabunny (MPL-2.0) and the fonts with version, copyright, source link and the full licence text. The original files are in `public/licenses/` (`mediabunny.txt`, `OFL-Inter.txt`, `OFL-SpaceGrotesk.txt`, `OFL-IBMPlexMono.txt`). The footer's "Open-source licences" link goes to the page, and the static HTML of the page links every text file, so the notices do not depend on JavaScript. The OFL texts are the upstream repositories' files.
+All three fonts are SIL OFL 1.1. `/licenses/` (`src/pages/licenses.js`, data in `src/licenses.js`) lists Mediabunny (MPL-2.0), the fonts and Lucide (ISC, with the MIT notice for icons derived from Feather) with version, copyright, source link and the full licence text. The original files are in `public/licenses/` (`mediabunny.txt`, `OFL-Inter.txt`, `OFL-SpaceGrotesk.txt`, `OFL-IBMPlexMono.txt`, `lucide.txt`, which is the installed package's LICENSE verbatim). The footer's "Open-source licences" link goes to the page, and the static HTML of the page links every text file, so the notices do not depend on JavaScript. The OFL texts are the upstream repositories' files.
 
 ## Favicon
 

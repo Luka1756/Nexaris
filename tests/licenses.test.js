@@ -10,8 +10,8 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g
 const pkg = JSON.parse(read('package.json'))
 const byId = Object.fromEntries(LICENCES.map((entry) => [entry.id, entry]))
 
-test('the page lists Mediabunny and the three fonts', () => {
-  assert.deepEqual(LICENCES.map((e) => e.id), ['mediabunny', 'inter', 'space-grotesk', 'ibm-plex-mono'])
+test('the page lists Mediabunny, the three fonts and Lucide', () => {
+  assert.deepEqual(LICENCES.map((e) => e.id), ['mediabunny', 'inter', 'space-grotesk', 'ibm-plex-mono', 'lucide'])
   for (const entry of LICENCES) {
     for (const field of ['name', 'version', 'use', 'licence', 'copyright', 'source', 'file']) assert.ok(entry[field], `${entry.id}.${field}`)
     assert.match(entry.source, /^https:\/\/github\.com\//)
@@ -26,6 +26,24 @@ test('Mediabunny: version matches package.json, and the text is the installed pa
   assert.ok(text.includes(byId.mediabunny.source), 'the source URL is in the file')
   assert.ok(text.includes(read('node_modules/mediabunny/LICENSE').trim()), 'the package LICENSE is included verbatim')
   assert.ok(text.includes(byId.mediabunny.copyright))
+})
+
+test('Lucide: version matches the installed package, and the text is its full licence (ISC plus the Feather MIT notice)', () => {
+  assert.equal(byId.lucide.version, JSON.parse(read('node_modules/lucide/package.json')).version)
+  assert.ok(pkg.dependencies.lucide, 'lucide is a dependency')
+  const text = read('public/licenses/lucide.txt')
+  assert.equal(text.trim(), read('node_modules/lucide/LICENSE').trim(), 'identical to the installed package LICENSE')
+  assert.match(text, /^ISC License/)
+  assert.ok(text.includes(byId.lucide.copyright))
+  assert.match(text, /Permission to use, copy, modify, and\/or distribute this software for any/)
+  assert.match(text, /THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES/)
+  assert.match(text, /The MIT License \(MIT\) \(for the icons listed above\)/)
+  assert.match(text, /Copyright \(c\) 2013-present Cole Bemis/)
+  assert.equal(byId.lucide.source, 'https://github.com/lucide-icons/lucide')
+})
+
+test('every licence notice that was on the page before is still there', () => {
+  for (const id of ['mediabunny', 'inter', 'space-grotesk', 'ibm-plex-mono']) assert.ok(byId[id], id)
 })
 
 const FONT_FILES = {
