@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.js\"",
-    "test:e2e": "npm run build && node tests/e2e/run.mjs && node tests/e2e/fixture.mjs && node tests/e2e/foundation.mjs && node tests/e2e/image-converter.mjs && node tests/e2e/image-resizer.mjs && node tests/e2e/image-compressor.mjs && node tests/e2e/video-compressor.mjs && node tests/e2e/design-foundations.mjs && node tests/e2e/video-stress.mjs",
+    "test:e2e": "npm run build && node tests/e2e/run.mjs && node tests/e2e/fixture.mjs && node tests/e2e/foundation.mjs && node tests/e2e/image-converter.mjs && node tests/e2e/image-resizer.mjs && node tests/e2e/image-compressor.mjs && node tests/e2e/video-compressor.mjs && node tests/e2e/design-foundations.mjs && node tests/e2e/shell.mjs && node tests/e2e/video-stress.mjs",
     "test:stress": "npm run build && node tests/e2e/video-stress.mjs"
   },
   "dependencies": {

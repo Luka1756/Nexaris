@@ -62,6 +62,8 @@ Static HTML for a tool page; page shell (breadcrumb, header highlight, favourite
 
 `tests/e2e/design-foundations.mjs` (Chrome): the head (boot script first, font preloads, metas, favicon); fonts load from this site only and the home page script budget holds; System is the default and follows the OS live; Light, Dark and System persist, override the OS and sync across tabs; the saved theme applies before the app script runs; blocked storage; keyboard use and focus ring; the licences page (every licence text readable and identical to its file, static links without JavaScript); axe including colour contrast in Light, Dark and System on every page kind at desktop and mobile, plus a tool with a file, a result and a validation message; no horizontal scroll and the toggle inside the viewport from 320 px.
 
+`tests/e2e/shell.mjs` (Chrome): the header at desktop, tablet and mobile widths (no horizontal overflow from 320 px, usable search, 44px menu button); nav labels, destinations and the current-page cue; the mobile menu in both themes (open and closed, Escape and focus return, close after navigation, outside click, search focus, resize to desktop, 44px targets, theme change from the menu); global search by mouse and keyboard (name, keyword, case, empty and no-results states, Escape, `/`, Enter, click); the footer links and absence of counts and contact details; skip link, landmarks and focus; axe in Light and Dark at three widths, with the menu open and with results open; System theme; reduced motion; no external requests.
+
 `tests/e2e/video-compressor.mjs` (Chrome, real videos): the engine is not in the home page's scripts; settings; inspection; size choices; format following the input; MP4 to MP4 with AAC copied; presets get smaller from Light to Strong; 360p really is 640×360; custom bitrate; removing audio; MP4 to WebM (Opus) and WebM to MP4; HEVC refusal (skipped, with a note, in a browser that can decode HEVC); truncated, text and image files; a forced larger result keeps the original; cancel while a 1080p job is running, then compress again; downloads checked by container, codecs and playback; mobile and desktop layout; axe in light and dark.
 
 `tests/e2e/video-stress.mjs` (Chrome): a 20 s 3840×2160 sample is generated in the browser; the tool compresses it to 1080p and the download is checked (plays, 1920×1080, about 20 s, audio); the job is started again and cancelled part way; it is compressed again after the cancel; then 12 repeated 720p jobs and 6 repeated 1080p jobs record JS heap (after garbage collection) and Chrome RSS (Linux and macOS only) after every run. It fails if outputs are invalid, cancel is slow, or the JS heap keeps growing; it only prints RSS. Run it alone with `npm run test:stress`. It takes about 3 minutes on a 2-core machine without a GPU.
@@ -82,7 +84,8 @@ Recorded 2026-12-03 on Chrome 153 (Linux, 2 cores, no GPU), Node 22, for the Vid
 | Image Resizer tests (`image-resizer.mjs`) | 91 passed, 0 failed |
 | Image Compressor tests (`image-compressor.mjs`) | 114 passed, 0 failed |
 | Video Compressor tests (`video-compressor.mjs`) | 98 passed, 0 failed |
-| Design foundations tests (`design-foundations.mjs`) | 146 passed, 0 failed |
+| Design foundations tests (`design-foundations.mjs`) | 151 passed, 0 failed |
+| Shell tests (`shell.mjs`) | 107 passed, 0 failed |
 | Video stress test (`video-stress.mjs`) | 18 passed, 0 failed |
 
 The Chrome used here cannot encode AVIF, so AVIF output is covered by unit tests with a fake encoder, and the browser test checks that the option is correctly not offered. In a browser that can encode AVIF the same test converts to AVIF and decodes the result.

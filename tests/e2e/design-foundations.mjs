@@ -39,7 +39,12 @@ try {
   const themeAttr = (page) => page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   const stored = (page) => page.evaluate(() => localStorage.getItem('nexaris:theme'))
   const pressed = (page) => page.locator('[data-testid=theme-toggle] button[aria-pressed=true]').evaluateAll((els) => els.map((e) => e.dataset.themeMode).join())
-  const choose = (page, mode) => page.locator(`[data-testid=theme-option-${mode}]`).click()
+  // Below 72rem the theme toggle lives in the menu panel, so open it first when it is hidden.
+  const choose = async (page, mode) => {
+    const option = page.locator(`[data-testid=theme-option-${mode}]`)
+    if (!(await option.isVisible())) await page.locator('[data-testid=menu-toggle]').click()
+    await option.click()
+  }
   const axe = async (page, label) => {
     await page.evaluate(axeSource)
     const violations = await page.evaluate(async () =>
@@ -248,6 +253,7 @@ try {
     // The theme toggle itself at every width: visible, inside the viewport, big enough to tap.
     for (const width of [320, 375, 768, 1280]) {
       const page = await open('/', { viewport: { width, height: 800 } })
+      if (await page.locator('[data-testid=menu-toggle]').isVisible()) await page.locator('[data-testid=menu-toggle]').click() // the toggle is inside the menu on narrow screens
       const box = await page.locator('[data-testid=theme-toggle]').boundingBox()
       check(`theme toggle is inside the viewport at ${width}px`, box && box.x >= 0 && box.x + box.width <= width && box.y >= 0, JSON.stringify(box))
       const smallest = await page.locator('.theme-option').evaluateAll((els) => Math.min(...els.map((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height))))

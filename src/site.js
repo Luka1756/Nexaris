@@ -15,6 +15,8 @@ export const PRIMARY_NAV = [
     path: category.path,
   })),
   { id: 'favourites', label: 'Favourites', path: '/favourites/' },
+  // The directory page itself arrives in a later phase; until then this path shows the not-found page.
+  { id: 'tools', label: 'All Tools', path: '/tools/' },
 ]
 
 const NOT_FOUND_PAGE = {

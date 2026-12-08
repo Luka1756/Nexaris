@@ -6,6 +6,10 @@
 }
 
 /* ── Header ───────────────────────────────────────────── */
+/* Two layouts from one DOM (see components/header.js).
+ *   narrow: [wordmark] [search ........] [menu button]; the menu is a panel under the header.
+ *   wide (72rem and up): [wordmark] [navigation] ............ [search] [theme].
+ * Below 21.5rem the search moves to its own row so it never gets too narrow to use. */
 
 .site-header {
   position: sticky;
@@ -19,12 +23,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-3);
   padding-block: var(--space-3);
 }
 
 .wordmark {
   order: 1;
+  flex: none;
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 700;
@@ -41,41 +46,61 @@
   color: var(--accent);
 }
 
-.theme-toggle {
+.header-search {
   order: 2;
-  margin-left: auto;
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 28rem;
 }
 
 .menu-toggle {
-  order: 2;
-}
-
-.header-search {
   order: 3;
-  width: 100%;
+  margin-left: auto;
 }
 
-.site-nav {
-  order: 4;
-  width: 100%;
+@media (max-width: 21.5rem) {
+  .header-search {
+    order: 4;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* The menu panel (narrow layouts). */
+
+.header-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: calc(100dvh - 100%);
+  overflow-y: auto;
+  padding: var(--space-3) var(--gutter) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.header-menu:not(.is-open) {
+  display: none;
 }
 
 .site-nav ul {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-}
-
-.site-nav:not(.is-open) {
-  display: none;
 }
 
 .site-nav a {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 var(--space-3);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   color: var(--text);
-  font-weight: 550;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
   text-decoration: none;
 }
 
@@ -84,32 +109,85 @@
   color: var(--text);
 }
 
+/* The current page: an accent bar, a tint and a heavier weight, so it is not shown by colour alone. */
 .site-nav a[aria-current] {
-  color: var(--accent);
+  border-left-color: var(--accent);
   background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
 }
 
-@media (min-width: 56rem) {
-  .site-nav,
-  .site-nav:not(.is-open) {
-    display: block;
-    order: 2;
-    width: auto;
+.menu-theme {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.menu-label {
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 72rem) {
+  .header-inner {
+    flex-wrap: nowrap;
+    gap: var(--space-5);
+  }
+
+  .menu-toggle {
+    display: none;
+  }
+
+  /* The menu panel dissolves: navigation and theme selector become items of the header row. */
+  .header-menu,
+  .header-menu:not(.is-open) {
+    display: contents;
+  }
+
+  .site-nav {
+    order: 3;
   }
 
   .site-nav ul {
     flex-direction: row;
+    gap: var(--space-1);
+  }
+
+  .site-nav a {
+    min-height: 2.5rem;
+    border-left: 0;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 550;
+  }
+
+  .site-nav a[aria-current] {
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.5rem;
+  }
+
+  .menu-theme {
+    order: 4;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .menu-label {
+    display: none;
   }
 
   .header-search {
-    order: 3;
-    width: 18rem;
-    margin-left: auto;
-  }
-
-  .theme-toggle {
-    order: 4;
-    margin-left: 0;
+    order: 2;
+    flex: 0 0 15rem;
   }
 }
 
@@ -167,43 +245,74 @@
 /* ── Footer ───────────────────────────────────────────── */
 
 .site-footer {
+  margin-top: var(--space-7);
+  padding-block: var(--space-7) var(--space-6);
   border-top: 1px solid var(--border);
   background: var(--surface);
-  padding-block: var(--space-6);
   color: var(--text-muted);
-  font-size: 0.9375rem;
+  font-size: var(--text-sm);
 }
 
 .footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-5);
-}
-
-.footer-about {
-  max-width: 28rem;
+  display: grid;
+  gap: var(--space-6);
 }
 
 .footer-about .wordmark {
-  font-size: 1.125rem;
+  display: inline-block;
+  font-size: var(--text-xl);
 }
 
-.footer-about p {
+.footer-tagline {
+  margin-top: var(--space-3);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.footer-privacy {
+  max-width: 26rem;
   margin-top: var(--space-2);
 }
 
+.footer-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-5);
+}
+
+.footer-heading {
+  margin-bottom: var(--space-2);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .footer-nav ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  display: grid;
 }
 
 .footer-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
   color: var(--text);
 }
 
 .footer-legal {
-  margin-top: var(--space-5);
-  font-size: 0.875rem;
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+}
+
+@media (min-width: 48rem) {
+  .footer-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: var(--space-8);
+  }
 }

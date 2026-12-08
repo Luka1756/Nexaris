@@ -72,7 +72,7 @@ for (const scheme of ['light', 'dark']) {
   // innerText includes visually hidden text, so compare the text outside the .sr-only span.
   check('home h1 shows only the tagline visibly', (await page.locator('h1').evaluate((h1) => [...h1.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('')) ) === 'Create. Convert. Simplify.' && (await page.locator('h1 .sr-only').textContent()) === 'Nexaris: ')
   const navLinks = await page.locator('.site-nav a').allTextContents()
-  check('desktop nav items', JSON.stringify(navLinks) === JSON.stringify(['Home', 'Convert', 'Edit', 'Create', 'Favourites']), navLinks.join(','))
+  check('desktop nav items', JSON.stringify(navLinks) === JSON.stringify(['Home', 'Convert', 'Edit', 'Create', 'Favourites', 'All Tools']), navLinks.join(','))
   check('desktop menu toggle hidden', !(await page.locator('.menu-toggle').isVisible()))
   // The wordmark is assembled from separate text nodes, so check what is actually rendered.
   check('header wordmark reads "Nexaris" with an accessible name', (await page.locator('.site-header .wordmark').innerText()) === 'Nexaris' && (await page.locator('.site-header .wordmark').getAttribute('aria-label')) === 'Nexaris home')

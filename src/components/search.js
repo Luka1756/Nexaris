@@ -23,6 +23,7 @@ export function createSearch() {
     spellcheck: 'false',
     maxlength: '80',
     enterkeyhint: 'search',
+    'aria-keyshortcuts': '/',
     'aria-autocomplete': 'list',
     'aria-expanded': 'false',
     'aria-controls': 'search-results',
@@ -35,8 +36,14 @@ export function createSearch() {
     'div',
     { class: 'search header-search', role: 'search' },
     h('label', { class: 'sr-only', for: 'tool-search' }, 'Search tools'),
-    h('span', { class: 'search-icon' }, icon('Search', 18)),
-    input,
+    h(
+      'div',
+      { class: 'search-field' },
+      h('span', { class: 'search-icon' }, icon('Search', 18)),
+      input,
+      // Keyboard hint, wide screens only (CSS). Hidden from assistive technology: aria-keyshortcuts says it.
+      h('kbd', { class: 'search-hint', 'aria-hidden': 'true' }, '/'),
+    ),
     panel,
     status,
   )
@@ -76,9 +83,8 @@ export function createSearch() {
         ? h('span', { class: 'search-option-category' }, getCategory(tool.category).name)
         : h('span', { class: 'badge' }, 'Coming soon'),
     ]
-    const inner = available
-      ? h('a', { href: toolPath(tool), tabindex: '-1' }, content)
-      : h('span', {}, content)
+    // Not a link: focus stays in the input and the option is the control (an interactive child inside role=option is invalid ARIA).
+    const inner = h('span', {}, content)
     return h(
       'li',
       {
@@ -90,11 +96,7 @@ export function createSearch() {
         onMouseenter: () => setActive(index),
         // Keep focus in the input so the list does not close before the click lands.
         onMousedown: (event) => event.preventDefault(),
-        onClick: (event) => {
-          if (available) return // the link navigates
-          event.preventDefault()
-          openTool(tool)
-        },
+        onClick: () => openTool(tool),
       },
       inner,
     )
@@ -112,7 +114,7 @@ export function createSearch() {
     list.replaceChildren(...results.map(createOption))
     list.hidden = results.length === 0
     empty.hidden = results.length > 0
-    empty.textContent = results.length === 0 ? `No tools match “${query}”.` : ''
+    empty.textContent = results.length === 0 ? `No tools match “${query}”. Try a file format such as PDF or PNG, or a task such as compress.` : ''
     panel.hidden = false
     input.setAttribute('aria-expanded', 'true')
     setActive(-1)

@@ -6,12 +6,25 @@ import { createThemeToggle } from './theme-toggle.js'
 
 export const createWordmark = () => h('a', { class: 'wordmark', href: '/', 'aria-label': 'Nexaris home' }, 'Nex', h('span', {}, 'aris'))
 
+// Must match the breakpoint in layout.css where the menu becomes the inline header navigation.
+const DESKTOP = '(min-width: 72rem)'
+
+/**
+ * Global header. One DOM, two layouts:
+ *   - wide (72rem and up): wordmark, navigation, search and theme selector in one row;
+ *   - narrower: wordmark, search and a menu button in one row. The menu is a panel under the header
+ *     holding the navigation and the theme selector. It is a disclosure (button + aria-expanded), not a
+ *     dialog: Tab moves from the button into the links, Escape closes it and returns focus to the button,
+ *     and it also closes after following a link, on a click elsewhere, when focus leaves the header,
+ *     when the search is used, and when the window grows to the wide layout.
+ * DOM order is the keyboard order: wordmark, menu button, navigation, theme, search.
+ */
 export function createHeader(page) {
-  const navId = 'site-nav'
+  const menuId = 'site-menu'
 
   const nav = h(
     'nav',
-    { id: navId, class: 'site-nav', 'aria-label': 'Main' },
+    { class: 'site-nav', 'aria-label': 'Main' },
     h(
       'ul',
       {},
@@ -25,35 +38,57 @@ export function createHeader(page) {
     ),
   )
 
+  const menu = h(
+    'div',
+    { id: menuId, class: 'header-menu', dataset: { testid: 'site-menu' } },
+    nav,
+    h('div', { class: 'menu-theme' }, h('p', { class: 'menu-label', 'aria-hidden': 'true' }, 'Theme'), createThemeToggle()),
+  )
+
   const toggle = h(
     'button',
     {
       type: 'button',
       class: 'menu-toggle',
-      'aria-controls': navId,
+      'aria-controls': menuId,
       'aria-expanded': 'false',
       'aria-label': 'Menu',
+      dataset: { testid: 'menu-toggle' },
     },
     icon('Menu', 20),
   )
 
+  const search = createSearch()
+  const header = h('header', { class: 'site-header' }, h('div', { class: 'container header-inner' }, createWordmark(), search, toggle, menu))
+
+  const isOpen = () => menu.classList.contains('is-open')
   function setOpen(open) {
-    nav.classList.toggle('is-open', open)
+    menu.classList.toggle('is-open', open)
     toggle.setAttribute('aria-expanded', String(open))
     toggle.replaceChildren(icon(open ? 'X' : 'Menu', 20))
   }
 
-  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'))
-  nav.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && nav.classList.contains('is-open')) {
+  toggle.addEventListener('click', () => setOpen(!isOpen()))
+  menu.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a')) setOpen(false)
+  })
+  header.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && isOpen()) {
       setOpen(false)
       toggle.focus()
     }
   })
+  header.addEventListener('focusout', (event) => {
+    if (isOpen() && event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) setOpen(false)
+  })
+  search.addEventListener('focusin', () => setOpen(false))
+  document.addEventListener('click', (event) => {
+    // composedPath, not contains(target): the toggle swaps its icon, so the clicked node may already be detached.
+    if (isOpen() && !event.composedPath().includes(header)) setOpen(false)
+  })
+  window.matchMedia(DESKTOP).addEventListener('change', (event) => {
+    if (event.matches) setOpen(false)
+  })
 
-  return h(
-    'header',
-    { class: 'site-header' },
-    h('div', { class: 'container header-inner' }, createWordmark(), createThemeToggle(), toggle, createSearch(), nav),
-  )
+  return header
 }

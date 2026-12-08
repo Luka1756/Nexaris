@@ -28,6 +28,8 @@ export function createThemeToggle() {
         },
       },
       icon(OPTIONS[mode].icon, 16),
+      // Shown only where there is room (the mobile menu); the icon-only face is used in the desktop header.
+      h('span', { class: 'theme-option-label' }, OPTIONS[mode].label),
     ),
   )
 

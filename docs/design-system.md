@@ -51,3 +51,17 @@ All three fonts are SIL OFL 1.1. `/licenses/` (`src/pages/licenses.js`, data in 
 ## Favicon
 
 `public/favicon.svg`: a Midnight Plum square with a Lavender "N" and an Electric Pear dot.
+
+## Site shell (header, navigation, search, footer)
+
+One header and one footer are rendered on every page (`src/components/header.js`, `footer.js`, `search.js`, `theme-toggle.js`). Only semantic tokens are used.
+
+- **Breakpoint.** The layout changes at `72rem`. The same value is `DESKTOP` in `header.js`; keep the two in step.
+- **Wide (72rem and up).** One row: wordmark, search (with a `/` hint), Home, Convert, Edit, Create, Favourites, All Tools, then the three-option theme selector (icons only, each button still named). The menu panel is `display: contents`, so its children join the row.
+- **Narrow.** Wordmark, search and a menu button. The button opens a panel under the sticky header with the links and the theme selector (icons and labels). Links and theme buttons are at least 44px tall. Below 21.5rem the search moves to its own row.
+- **DOM order is keyboard order** on both layouts: wordmark, search, menu button, navigation, theme.
+- **Menu behaviour.** A disclosure (button with `aria-expanded` and `aria-controls`), not a dialog. It closes on Escape (focus returns to the button), after following a link, on a click outside, when search takes focus, and when the window grows to the wide layout.
+- **Current page.** `aria-current="page"` on the page itself and `aria-current="true"` on the category of a tool page. The cue is not colour alone: an accent bar and tint in the menu, an underline and tint in the row, and a heavier weight.
+- **Search.** The existing combobox. Matches name and keywords, case-insensitively. Arrow keys, Enter, Escape (close, then clear) and `/` work. Results are plain `role=option` rows (no nested links) so the ARIA is valid; a no-results message suggests formats and tasks.
+- **Footer.** Explore (Home, All Tools, Favourites), Categories (Convert, Edit, Create), Project (Open-source licences). No tool counts. There is no support or contact link because no destination exists; add one only when there is a real one.
+- **All Tools** links to `/tools/`. That page is built in a later phase, so the link shows the not-found page until then.

@@ -74,8 +74,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -86,12 +87,6 @@
 
 .menu-toggle:hover {
   background: var(--surface);
-}
-
-@media (min-width: 56rem) {
-  .menu-toggle {
-    display: none;
-  }
 }
 
 /* ── Notice, badge, empty state ───────────────────────── */
@@ -296,6 +291,16 @@
 /* ── Search ───────────────────────────────────────────── */
 
 .search {
+  position: static; /* narrow layouts: the results panel spans the header, see below */
+}
+
+@media (min-width: 72rem) {
+  .search {
+    position: relative;
+  }
+}
+
+.search-field {
   position: relative;
 }
 
@@ -311,7 +316,7 @@
 
 .search-input {
   width: 100%;
-  height: 2.5rem;
+  height: 2.75rem;
   padding: 0 var(--space-3) 0 2.375rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -333,8 +338,8 @@
 .search-panel {
   position: absolute;
   top: calc(100% + var(--space-1));
-  left: 0;
-  right: 0;
+  left: var(--gutter);
+  right: var(--gutter);
   z-index: 30;
   max-height: 24rem;
   overflow-y: auto;
@@ -345,15 +350,76 @@
   box-shadow: var(--shadow);
 }
 
-@media (min-width: 56rem) {
+@media (min-width: 72rem) {
   .search-panel {
     left: auto;
+    right: 0;
     width: 24rem;
   }
 }
 
-.search-option a,
+/* "/" shortcut hint: only where a keyboard is likely and there is room. */
+.search-hint {
+  display: none;
+}
+
+@media (min-width: 72rem) and (hover: hover) {
+  .search-hint {
+    position: absolute;
+    top: 50%;
+    right: var(--space-3);
+    display: block;
+    transform: translateY(-50%);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    line-height: 1.375rem;
+    pointer-events: none;
+  }
+
+  .search:focus-within .search-hint,
+  .search-input:not(:placeholder-shown) ~ .search-hint {
+    display: none;
+  }
+}
+
+.theme-option-label {
+  display: none;
+}
+
+@media (min-width: 72rem) {
+  .menu-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 71.99rem) {
+  .menu-theme .theme-toggle {
+    display: flex;
+    width: 100%;
+  }
+
+  .menu-theme .theme-option {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: auto;
+    height: 2.75rem;
+  }
+
+  .menu-theme .theme-option-label {
+    display: inline;
+    font-size: var(--text-sm);
+  }
+}
+
 .search-option > span {
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -363,7 +429,6 @@
   text-decoration: none;
 }
 
-.search-option.is-active > a,
 .search-option.is-active > span {
   background: var(--accent-soft);
 }
@@ -379,7 +444,7 @@
   font-size: 0.8125rem;
 }
 
-.search-option > span .search-option-name {
+.search-option[aria-disabled="true"] .search-option-name {
   color: var(--text-muted);
 }
 
