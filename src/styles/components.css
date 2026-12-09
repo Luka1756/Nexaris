@@ -418,7 +418,7 @@
   }
 }
 
-.search-option > span {
+.search-option {
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -429,7 +429,7 @@
   text-decoration: none;
 }
 
-.search-option.is-active > span {
+.search-option.is-active {
   background: var(--accent-soft);
 }
 

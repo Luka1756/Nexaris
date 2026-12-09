@@ -46,6 +46,8 @@ try {
     await option.click()
   }
   const axe = async (page, label) => {
+    // Let colour transitions finish: axe would otherwise read a half-blended colour from a button that was just pressed.
+    await page.waitForFunction(() => document.getAnimations().length === 0)
     await page.evaluate(axeSource)
     const violations = await page.evaluate(async () =>
       (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].target}`),

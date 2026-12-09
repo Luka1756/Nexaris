@@ -48,7 +48,7 @@ export function createSearch() {
     status,
   )
 
-  const options = () => [...list.children]
+  const options = () => [...list.querySelectorAll('[role=option]')]
 
   function openTool(tool) {
     if (isAvailable(tool)) window.location.assign(toolPath(tool))
@@ -83,22 +83,29 @@ export function createSearch() {
         ? h('span', { class: 'search-option-category' }, getCategory(tool.category).name)
         : h('span', { class: 'badge' }, 'Coming soon'),
     ]
-    // Not a link: focus stays in the input and the option is the control (an interactive child inside role=option is invalid ARIA).
-    const inner = h('span', {}, content)
+    // The option IS the link (role=option on an <a href>), so middle-click, Ctrl/Cmd-click and "open in new tab" work natively
+    // and there is no interactive element nested inside another. It is not a tab stop: focus stays in the input and the
+    // keyboard drives the list with aria-activedescendant. A tool that is coming soon has no href and shows a toast instead.
     return h(
       'li',
-      {
-        id: `search-option-${index}`,
-        class: 'search-option',
-        role: 'option',
-        'aria-selected': 'false',
-        'aria-disabled': available ? null : 'true',
-        onMouseenter: () => setActive(index),
-        // Keep focus in the input so the list does not close before the click lands.
-        onMousedown: (event) => event.preventDefault(),
-        onClick: () => openTool(tool),
-      },
-      inner,
+      { role: 'presentation' },
+      h(
+        available ? 'a' : 'span',
+        {
+          id: `search-option-${index}`,
+          class: 'search-option',
+          role: 'option',
+          href: available ? toolPath(tool) : null,
+          tabindex: available ? '-1' : null,
+          'aria-selected': 'false',
+          'aria-disabled': available ? null : 'true',
+          onMouseenter: () => setActive(index),
+          // Keep focus in the input so the list does not close before the click lands.
+          onMousedown: (event) => event.preventDefault(),
+          onClick: available ? null : () => openTool(tool),
+        },
+        content,
+      ),
     )
   }
 

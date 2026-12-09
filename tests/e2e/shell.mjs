@@ -28,6 +28,8 @@ try {
     return page
   }
   const axe = async (page, label) => {
+    // Let colour transitions finish: axe would otherwise read a half-blended colour from a button that was just pressed.
+    await page.waitForFunction(() => document.getAnimations().length === 0)
     await page.evaluate(axeSource)
     const violations = await page.evaluate(async () =>
       (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].target}`),
@@ -160,6 +162,42 @@ try {
     await page.locator('.search-option').first().click()
     await page.waitForURL('**/tools/**')
     check('search: clicking a result navigates', /\/tools\/image-converter\/$/.test(page.url()))
+    await page.context_.close()
+  }
+  // Results are real links: native new-tab behaviour works, and nothing interactive is nested.
+  {
+    const page = await open('/')
+    const input = page.locator('#tool-search')
+    await input.fill('resizer')
+    const option = page.locator('.search-option').first()
+    check('search result: is a real link (<a href>) that carries role=option', (await option.evaluate((e) => e.tagName)) === 'A' && (await option.getAttribute('role')) === 'option' && (await option.getAttribute('href')) === '/tools/image-resizer/')
+    check('search result: no interactive element is nested inside an option', (await page.locator('.search-option a, .search-option button, .search-option input, .search-option [tabindex]').count()) === 0)
+    check('search result: not a tab stop (focus stays in the input; the arrow keys drive the list)', (await option.getAttribute('tabindex')) === '-1')
+    await page.keyboard.press('Tab')
+    check('search result: Tab leaves the search instead of stepping through results', !(await page.evaluate(() => document.activeElement?.classList.contains('search-option'))))
+    await input.fill('resizer')
+    const [newTab] = await Promise.all([page.context_.waitForEvent('page'), option.click({ button: 'middle' })])
+    await newTab.waitForLoadState()
+    check('search result: middle-click opens the tool in a new tab', newTab.url().endsWith('/tools/image-resizer/'), newTab.url())
+    check('search result: the original page stays where it was', page.url() === site.url + '/')
+    await newTab.close()
+    await input.fill('resizer')
+    const [ctrlTab] = await Promise.all([page.context_.waitForEvent('page'), page.locator('.search-option').first().click({ modifiers: ['Control'] })])
+    await ctrlTab.waitForLoadState()
+    check('search result: Ctrl-click opens the tool in a new tab', ctrlTab.url().endsWith('/tools/image-resizer/') && page.url() === site.url + '/', ctrlTab.url())
+    await ctrlTab.close()
+    await input.fill('resizer')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.waitForURL('**/tools/image-resizer/')
+    check('search result: keyboard selection with Enter still opens the tool', page.url().endsWith('/tools/image-resizer/'))
+    await page.goto(site.url + '/')
+    await page.waitForSelector('#tool-search')
+    await page.locator('#tool-search').fill('pdf')
+    const soon = page.locator('.search-option[aria-disabled=true]').first()
+    check('search result: a coming-soon tool is not a link and says so when chosen', (await soon.count()) === 1 && (await soon.getAttribute('href')) === null)
+    await soon.click({ force: true }) // aria-disabled marks it unavailable, but it must still respond to a click
+    check('search result: choosing a coming-soon tool stays on the page and shows a notice', page.url() === site.url + '/' && /coming soon/i.test(await page.locator('body').innerText()))
     await page.context_.close()
   }
   for (const width of [320, 375, 768]) {
