@@ -102,8 +102,8 @@ for (const scheme of ['light', 'dark']) {
   check('home: 6 popular cards', (await page.locator('#popular .tool-card').count()) === 6)
   check('home: 3 category cards', (await page.locator('.category-card').count()) === 3)
   check('home: no recently-used section by default', !(await page.locator('#recent-heading').isVisible()))
-  const counts = await page.locator('.category-count').allTextContents()
-  check('home: category counts are honest', counts.length === 3 && counts[0].endsWith('1 available') && counts[1].endsWith('3 available') && counts[2].endsWith('0 available'), counts.join(' | '))
+  // Phase 3 requirement: the homepage shows no catalogue counts (replaces the old "category counts are honest" check).
+  check('home: no catalogue counts are shown', (await page.locator('.category-count').count()) === 0 && !/\d+ tools|across three categories|\d+ available/i.test(await page.locator('main').innerText()))
   await page.getByRole('link', { name: 'Browse categories' }).click()
   check('hero button jumps to categories', page.url().endsWith('#categories'))
   for (const route of ['/nope/', '/tools/image-to-pdf/', '/tools/']) {

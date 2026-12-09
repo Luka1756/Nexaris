@@ -66,12 +66,24 @@ One header and one footer are rendered on every page (`src/components/header.js`
 - **Footer.** Explore (Home, All Tools, Favourites), Categories (Convert, Edit, Create), Project (Open-source licences). No tool counts. There is no support or contact link because no destination exists; add one only when there is a real one.
 - **All Tools** links to `/tools/`. That page is built in a later phase, so the link shows the not-found page until then.
 
+## Homepage (Phase 3)
+
+`src/pages/home.js` and `src/styles/home.css`. An editorial page, not a directory.
+
+- **Hero.** The tagline is one `h1`, set one word per line (`width: min-content`) in Space Grotesk at `--text-hero`. A short Pear bar sits under it. Beside it is an original composition: a 3 x 3 grid of square cells holding simple forms (quarter disc, disc, bars, square, half disc, dots, ring, triangle, stack), drawn in CSS with `aria-hidden`. It is a decorative fill: Pear and Coral appear only as shape fills. On narrow screens only the first two rows show.
+- **Light and Dark are separate treatments, not an inversion.** Light: the hero band is the page colour and the cells are raised. Dark: the hero band is raised (`--surface`) and the cells are sunken into it (`--bg`). This is the only place the dark rules are written out in a stylesheet other than `tokens.css`; both the explicit `data-theme='dark'` and the System (`prefers-color-scheme`) selectors are written.
+- **Tool discovery (`#popular`).** The registry's `popular` tools, available ones first. Available tools are links with an accent top edge; coming-soon tools are dashed, flat, not links, and carry the visible "Coming soon" badge. "View all" links to `/tools/` (built in Phase 4).
+- **Categories (`#categories`).** Convert, Edit and Create, from `CATEGORIES`, each with its own CSS shape, staggered down the page on wide screens. The whole panel is the link.
+- **How it works, privacy, closing.** Three steps, a privacy statement limited to what the tools do (they process files in the browser; a tool that sends data must say so), and a closing call to action pointing at the first available popular tool and at `/tools/`.
+- **No catalogue counts.** Nothing on the page says how many tools or categories there are, or how many are available. `tests/e2e/home.mjs` checks the visible text and the static HTML fallback, and `tests/home.test.js` checks the source.
+- **Fonts.** IBM Plex Mono is deliberately not used here, so it is not downloaded on the homepage (Phase 1 budget and test). Uppercase labels use Inter.
+- **Hooks other tests rely on.** `.hero`, `#popular .tool-card` (the six popular tools), `.category-card h3 a`, `#recent-heading`, and the "Browse categories" link to `#categories`.
+
 ## Requirements carried to later phases
 
 Recorded so they are not lost between phases.
 
-- **No visible tool counts anywhere (agreed globally).** Phase 2 removed counts from the shell. The rest is page content and belongs to the phase that rebuilds that page:
-  - **Phase 3 (homepage):** remove the "16 tools across three categories" line (`${TOOLS.length} tools across three categories.` in `src/pages/home.js`) and the per-category "N tools · M available" line (`.category-count` in the same file). Add a test that no visible text on the home page matches a tool count.
+- **No visible tool counts anywhere (agreed globally).** Phase 2 removed counts from the shell and Phase 3 from the homepage (done, with tests). The rest belongs to the phase that rebuilds that page:
   - **Phase 4 (tools directory) and any category page rebuild:** show no counts either; the same test applies.
   - The search's "N tools found" is a screen-reader announcement of the result list, not a catalogue count, and stays.
 - **All Tools (`/tools/`):** the nav and footer link already exists; the page itself is Phase 4.

@@ -221,20 +221,8 @@
   color: var(--text-muted);
 }
 
-.hero {
-  padding-block: var(--space-6) var(--space-2);
-  max-width: 48rem;
-}
 
-.hero p.lead {
-  margin-top: var(--space-4);
-  font-size: 1.1875rem;
-  color: var(--text-muted);
-}
 
-.hero-actions {
-  margin-top: var(--space-5);
-}
 
 .grid {
   display: grid;

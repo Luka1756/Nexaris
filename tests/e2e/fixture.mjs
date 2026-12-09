@@ -50,7 +50,8 @@ try {
   const hrefs = await page.locator('#popular .tool-card-title a').evaluateAll((links) => links.map((a) => a.getAttribute('href')))
   check('a tool that becomes available turns into a link', JSON.stringify(hrefs) === '["/tools/image-converter/","/tools/image-to-pdf/","/tools/image-compressor/","/tools/image-resizer/"]', hrefs.join())
   check('available tool has no Coming soon badge', (await page.locator('.tool-card', { hasText: 'Image to PDF' }).locator('.badge').count()) === 0)
-  check('category count reflects both available tools', (await page.locator('.category-count').first().textContent()).endsWith('2 available'))
+  // Phase 3: the homepage no longer shows catalogue counts, so a tool becoming available changes no number on the page.
+  check('making a tool available does not introduce a catalogue count', (await page.locator('.category-count').count()) === 0 && !/\d+ available/i.test(await page.locator('main').innerText()))
   check('no Recently used section before any use', !(await page.locator('#recent-heading').isVisible()))
 
   // Recents only ever show tools that exist and are available.
