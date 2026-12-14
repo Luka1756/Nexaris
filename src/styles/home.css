@@ -27,9 +27,37 @@
   padding-left: calc(var(--gutter) + var(--space-5));
 }
 
+/* Rhythm: the two primary sections (Featured, Browse by task) are spaced and headed generously; the supporting
+ * sections sit closer, with a smaller heading and a shorter tick, so the page reads as lead and support. */
 .home .section {
   margin-top: 0;
+  padding-top: var(--space-6);
+}
+
+.home .featured {
   padding-top: var(--space-7);
+}
+
+.home .categories {
+  padding-top: var(--space-8);
+}
+
+.home .coming-soon {
+  padding-top: var(--space-8);
+}
+
+.home .privacy {
+  padding-top: var(--space-8);
+}
+
+.more .section-head h2,
+.coming-soon .section-head h2 {
+  font-size: var(--text-xl);
+}
+
+.more .section-head h2::before,
+.coming-soon .section-head h2::before {
+  width: var(--space-3);
 }
 
 .section-head {
@@ -148,7 +176,7 @@
 /* The mark: a ribbon that folds like an N, on a hairline grid with registration ticks at the corners. */
 .hero-mark {
   position: relative;
-  aspect-ratio: 460 / 150;
+  aspect-ratio: 460 / 130;
   overflow: hidden;
   border: 1px solid var(--border);
   background-color: var(--bg);
@@ -188,7 +216,7 @@
 @media (min-width: 48rem) {
   .hero-mark {
     aspect-ratio: 460 / 330;
-    max-width: 30rem;
+    max-width: 24rem;
   }
 }
 
@@ -197,14 +225,17 @@
     padding-block: var(--space-7) var(--space-6);
   }
 
+  /* The mark shares its bottom edge with the search and chips, and is narrower than the copy, so the headline leads. */
   .hero-inner {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
     gap: var(--space-7);
+    align-items: end;
   }
 
   .hero-mark {
     justify-self: end;
     width: 100%;
+    max-width: 21rem;
   }
 }
 
@@ -407,6 +438,45 @@
   background: transparent;
 }
 
+/* Narrow screens: more air between groups, a heading that reads as a heading, and each row stacked so the
+ * name is never squeezed against its "Coming soon" label (the label stays on every row). */
+@media (max-width: 39.99rem) {
+  .soon-groups {
+    gap: var(--space-6);
+  }
+
+  .soon-group h3 {
+    margin-bottom: var(--space-1);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text);
+    font-size: var(--text-sm);
+  }
+
+  .soon-group li {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 3.5rem;
+    padding-block: var(--space-3);
+  }
+
+  .soon-group li:first-child {
+    border-top: 0;
+  }
+
+  .soon-name {
+    font-size: var(--text-base);
+  }
+
+  .soon-group .badge {
+    padding: 0;
+    border: 0;
+    font-size: var(--text-sm);
+  }
+}
+
 /* ── Privacy ──────────────────────────────────────────── */
 
 .privacy {
@@ -424,7 +494,7 @@
   position: absolute;
   top: 50%;
   left: calc(var(--space-5) * -1);
-  width: var(--space-4);
+  width: var(--space-3);
   height: 2px;
   background: var(--accent);
 }

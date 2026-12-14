@@ -201,7 +201,7 @@ function createPrivacy() {
       h(
         'p',
         {},
-        'The tools that work today run inside your browser, and your files are not uploaded. If a tool ever needs to send something, it will say what and why before you use it.',
+        'Every tool that works today processes your files in your browser. They are not uploaded. Your browser downloads the page and its code, and nothing of yours goes back. A tool that needed to send a file elsewhere would say so before you used it.',
       ),
     ),
   )

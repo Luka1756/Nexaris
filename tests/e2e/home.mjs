@@ -158,6 +158,19 @@ try {
     await page.context_.close()
   }
 
+  // ── 5b. Coming soon on narrow screens: stacked rows, readable label, still no links ──
+  {
+    const page = await open(VIEWPORTS.mobile)
+    const row = await page.locator('.coming-soon li').first().evaluate((li) => {
+      const n = li.querySelector('.soon-name').getBoundingClientRect()
+      const b = li.querySelector('.badge')
+      return { stacked: b.getBoundingClientRect().top >= n.bottom - 1, label: b.textContent, size: parseFloat(getComputedStyle(b).fontSize), height: li.getBoundingClientRect().height }
+    })
+    check('coming soon (mobile): the label sits under the name, at least 14px, row at least 44px tall', row.stacked && row.label === 'Coming soon' && row.size >= 14 && row.height >= 44, JSON.stringify(row))
+    check('coming soon (mobile): still no links and every row labelled', (await page.locator('.coming-soon a').count()) === 0 && (await page.locator('.coming-soon li').count()) === (await page.locator('.coming-soon .badge').count()))
+    await page.context_.close()
+  }
+
   // ── 6. Identity: obsidian, violet, lavender; no pear or coral ───────
   {
     const colours = async (colorScheme, theme) => {
