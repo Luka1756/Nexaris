@@ -6,19 +6,59 @@ The redesign is delivered in phases on the `redesign` branch. Phase 1 covers col
 
 Three layers. Components use only layers 2 and 3.
 
-1. **Primitives**: the Nexaris palette. `--plum` #21172F (Midnight Plum), `--plum-deep` #2E2340 (Deep Surface), `--violet` #7045C5 (Royal Violet), `--lavender` #B69AE8, `--mist` #F0EAF6 (Lilac Mist), `--pear` #D5F078 (Electric Pear), `--coral` #F18B79 (Soft Coral).
-2. **Semantic tokens**, set once per theme: `--bg`, `--surface`, `--surface-2`, `--border` (decorative), `--border-strong` (controls), `--text`, `--text-muted`, `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent`, `--focus`, `--highlight`/`--on-highlight` (Pear), `--accent-2`/`--on-accent-2` (Coral), `--danger*`, `--success*`, `--warning*`, `--shadow`, `--scrim`, `--media-bg`.
+1. **Primitives**: the Nexaris palette. `--obsidian` #0B0A10, `--obsidian-raised` #13111B, `--obsidian-sunken` #1C1828 (Dark foundation), `--electric` #9166FF (Electric Violet, Dark accent), `--lavender` #C4B5FD (Dark secondary), `--plum` #21172F (Midnight Plum, Light text), `--violet` #7045C5 (Royal Violet, Light accent), `--mist` #F0EAF6 (Lilac Mist, Light foundation), `--pear` #D5F078 and `--coral` #F18B79 (decorative fills, no longer part of the identity; unused on the homepage).
+2. **Semantic tokens**, set once per theme: `--bg`, `--surface`, `--surface-2`, `--border` (decorative), `--border-strong` (controls), `--text`, `--text-muted`, `--accent`, `--accent-hover`, `--accent-soft`, `--on-accent`, `--secondary`, `--secondary-hover`, `--focus`, `--highlight`/`--on-highlight` (Pear), `--accent-2`/`--on-accent-2` (Coral), `--danger*`, `--success*`, `--warning*`, `--shadow`, `--scrim`, `--media-bg`.
 3. **Scales**: `--font-display`, `--font-sans`, `--font-mono`, `--text-xs` … `--text-hero`, `--space-1` … `--space-8`, `--radius*`, `--container`, `--gutter`, `--duration-fast`, `--duration-base`, `--ease`.
 
-Light is built on Lilac Mist (text Midnight Plum, links and primary fills Royal Violet). Dark is built on Midnight Plum and Deep Surface (text Lilac Mist, links and primary fills Lavender, focus ring Electric Pear).
+**Dark first.** Dark is near-black Obsidian with off-white text, Electric Violet as the primary accent (links, icons, primary fills; button text is Obsidian, because white on this violet is only 3.78:1) and Lavender as the secondary accent. Light (Lilac Mist, text Midnight Plum, Royal Violet accent) and System remain, and System is still the default when nothing is saved.
 
 ### Rules (enforced by `tests/theme-tokens.test.js`)
 
 - Pear and Coral are decorative fills only. They are never text, icon, border or outline colours, because they fail contrast on Lilac Mist.
-- Royal Violet is never text on Midnight Plum (2.7:1); Dark uses Lavender.
+- Electric Violet text must not sit on `--accent-soft` unless the pair is in the test (it is: 4.56:1); Lavender (`--secondary`) is the safer text colour on tints. The focus ring is always drawn outside the element, on the page colour (it is only 2.88:1 against the violet fill itself).
 - Controls (inputs, secondary buttons, the theme toggle, the drop zone) use `--border-strong`, which is at least 3:1 against both backgrounds. `--border` is decoration only.
 - No component hard-codes a colour or uses a primitive directly.
 - Every text, control and focus pair listed in the test meets WCAG 2 (4.5:1 for text, 3:1 for controls and focus) in both themes.
+
+### Colour values and measured contrast
+
+Values come from `tokens.css`; ratios are WCAG 2 and are all asserted by `tests/theme-tokens.test.js`.
+
+| Token | Dark | Light |
+|---|---|---|
+| `--bg` | `#0b0a10` | `#f0eaf6` |
+| `--surface` | `#13111b` | `#faf7fd` |
+| `--surface-2` | `#1c1828` | `#e5dcf0` |
+| `--border` | `#2b2738` | `#cfc3df` |
+| `--border-strong` | `#7d759c` | `#85749e` |
+| `--text` | `#f4f2fa` | `#21172f` |
+| `--text-muted` | `#b3adc8` | `#5c4d75` |
+| `--accent` | `#9166ff` | `#7045c5` |
+| `--accent-hover` | `#a58aff` | `#5b34a8` |
+| `--accent-soft` | `#1d1538` | `#ede5f8` |
+| `--on-accent` | `#0b0a10` | `#ffffff` |
+| `--secondary` | `#c4b5fd` | `#62499f` |
+| `--secondary-hover` | `#d9cffe` | `#4f2c93` |
+| `--focus` | `#e4dcff` | `#7045c5` |
+
+| Pair | Use | Needs | Dark | Light |
+|---|---|---|---|---|
+| `--text` on `--bg` | Body text | 4.5:1 | 17.77:1 | 14.50:1 |
+| `--text` on `--surface` | Text on panels | 4.5:1 | 16.84:1 | 16.11:1 |
+| `--text-muted` on `--bg` | Secondary text | 4.5:1 | 9.13:1 | 6.42:1 |
+| `--text-muted` on `--surface-2` | Secondary text, hovered | 4.5:1 | 8.04:1 | 5.71:1 |
+| `--accent` on `--bg` | Links and icons | 4.5:1 | 5.21:1 | 5.32:1 |
+| `--accent` on `--surface` | Links on panels | 4.5:1 | 4.94:1 | 5.91:1 |
+| `--accent` on `--surface-2` | Links, hovered | 4.5:1 | 4.58:1 | 4.73:1 |
+| `--accent` on `--accent-soft` | Current item | 4.5:1 | 4.56:1 | 5.13:1 |
+| `--accent-hover` on `--bg` | Link hover | 4.5:1 | 7.21:1 | 7.12:1 |
+| `--on-accent` on `--accent` | Primary button text | 4.5:1 | 5.21:1 | 6.28:1 |
+| `--secondary` on `--bg` | Secondary accent text | 4.5:1 | 10.68:1 | 5.99:1 |
+| `--secondary` on `--surface` | Secondary on panels | 4.5:1 | 10.12:1 | 6.66:1 |
+| `--secondary` on `--accent-soft` | Secondary on tint | 4.5:1 | 9.35:1 | 5.77:1 |
+| `--border-strong` on `--bg` | Control outline | 3:1 | 4.60:1 | 3.57:1 |
+| `--border-strong` on `--surface-2` | Control outline, hovered | 3:1 | 4.04:1 | 3.17:1 |
+| `--focus` on `--bg` | Focus ring | 3:1 | 15.00:1 | 5.32:1 |
 
 ## Themes
 
@@ -39,10 +79,10 @@ Self-hosted, Latin subsets, WOFF2 in `public/fonts/`, declared in `src/styles/fo
 | Role | Family | File | Size |
 |---|---|---|---|
 | Display (headings, wordmark) | Space Grotesk, variable 300–700 | `space-grotesk-latin-wght-normal.woff2` | 22,288 B |
-| Interface text | Inter, variable 100–900 | `inter-latin-wght-normal.woff2` | 48,256 B |
+| Interface text | Inter, variable 400–700 | `inter-latin-wght-normal.woff2` | 36,084 B |
 | Technical details (code, licence text) | IBM Plex Mono 400 | `ibm-plex-mono-latin-400-normal.woff2` | 14,708 B |
 
-Inter and Space Grotesk are preloaded in the page head; Plex Mono is not (it loads when first used). WOFF2 is already compressed, so gzip adds nothing. The arrow U+2192 is not in these Latin subsets and falls back to a system font. Plex Mono 500 was left out to keep the payload lean.
+Inter and Space Grotesk are preloaded in the page head; Plex Mono is not (it loads when first used, which is now also on the homepage, for format labels). To make room, Inter's weight axis was limited to 400–700 (the only weights the site uses) with `fontTools.varLib.instancer`; Inter has no Reserved Font Name, so the file keeps its name. The three fonts total 73,074 B, under the 80 kB budget (`tests/fonts.test.js`, `tests/e2e/design-foundations.mjs`). WOFF2 is already compressed, so gzip adds nothing. The arrow U+2192 is not in these Latin subsets and falls back to a system font. Plex Mono 500 was left out to keep the payload lean.
 
 ## Licences
 
@@ -50,7 +90,7 @@ All three fonts are SIL OFL 1.1. `/licenses/` (`src/pages/licenses.js`, data in 
 
 ## Favicon
 
-`public/favicon.svg`: a Midnight Plum square with a Lavender "N" and an Electric Pear dot.
+`public/favicon.svg`: a Midnight Plum square with a Lavender "N" and an Electric Pear dot (Phase 1; to be aligned with the obsidian and violet identity separately).
 
 ## Site shell (header, navigation, search, footer)
 
@@ -66,18 +106,20 @@ One header and one footer are rendered on every page (`src/components/header.js`
 - **Footer.** Explore (Home, All Tools, Favourites), Categories (Convert, Edit, Create), Project (Open-source licences). No tool counts. There is no support or contact link because no destination exists; add one only when there is a real one.
 - **All Tools** links to `/tools/`. That page is built in a later phase, so the link shows the not-found page until then.
 
-## Homepage (Phase 3)
+## Homepage (Phase 3, revised)
 
-`src/pages/home.js` and `src/styles/home.css`. An editorial page, not a directory.
+`src/pages/home.js` and `src/styles/home.css`. A working front door, not a landing page: search and the first tool are on the first screen at desktop and mobile.
 
-- **Hero.** The tagline is one `h1`, set one word per line (`width: min-content`) in Space Grotesk at `--text-hero`. A short Pear bar sits under it. Beside it is an original composition: a 3 x 3 grid of square cells holding simple forms (quarter disc, disc, bars, square, half disc, dots, ring, triangle, stack), drawn in CSS with `aria-hidden`. It is a decorative fill: Pear and Coral appear only as shape fills. On narrow screens only the first two rows show.
-- **Light and Dark are separate treatments, not an inversion.** Light: the hero band is the page colour and the cells are raised. Dark: the hero band is raised (`--surface`) and the cells are sunken into it (`--bg`). This is the only place the dark rules are written out in a stylesheet other than `tokens.css`; both the explicit `data-theme='dark'` and the System (`prefers-color-scheme`) selectors are written.
-- **Tool discovery (`#popular`).** The registry's `popular` tools, available ones first. Available tools are links with an accent top edge; coming-soon tools are dashed, flat, not links, and carry the visible "Coming soon" badge. "View all" links to `/tools/` (built in Phase 4).
-- **Categories (`#categories`).** Convert, Edit and Create, from `CATEGORIES`, each with its own CSS shape, staggered down the page on wide screens. The whole panel is the link.
-- **How it works, privacy, closing.** Three steps, a privacy statement limited to what the tools do (they process files in the browser; a tool that sends data must say so), and a closing call to action pointing at the first available popular tool and at `/tools/`.
-- **No catalogue counts.** Nothing on the page says how many tools or categories there are, or how many are available. `tests/e2e/home.mjs` checks the visible text and the static HTML fallback, and `tests/home.test.js` checks the source.
-- **Fonts.** IBM Plex Mono is deliberately not used here, so it is not downloaded on the homepage (Phase 1 budget and test). Uppercase labels use Inter.
-- **Hooks other tests rely on.** `.hero`, `#popular .tool-card` (the six popular tools), `.category-card h3 a`, `#recent-heading`, and the "Browse categories" link to `#categories`.
+- **Hero.** One `h1` (the tagline, with an `sr-only` "Nexaris: " prefix) in Space Grotesk, two lines on desktop. One plain sentence, no buttons. The primary action is the search, which is the only combobox on the page (the header omits its own on `/`). Under it are four suggestion chips (png, compress, resize, mp4) in Plex that fill the box.
+- **The ribbon mark.** An inline SVG of a folded-ribbon N on grid paper (precise geometry: the grid, the straight diagonal; organic form: the curved folds). Decorative, `aria-hidden`. Edge in `--accent`, back fold in `--secondary`, fill in `--bg`. It plays one clip-path reveal when motion is allowed and is static otherwise.
+- **The rail.** A 1px hairline down the left of the content with a 2px violet tick at each section heading. It ties the sections together without boxes.
+- **Order.** Featured (`#popular`, working popular tools only, with View all to `/tools/`), then Favourites and Recently used (each only when populated), Browse by task (`#categories`, Convert/Edit/Create), More tools (working tools that are not featured), Coming soon (`#coming-soon`), then privacy.
+- **Tool rows.** Icon, name, description, format chips in Plex (from the registry's `formats`), a left border that turns violet on hover, and an arrow that nudges right under `prefers-reduced-motion: no-preference`. Starring is unchanged.
+- **Coming soon.** A separate section: dashed rows grouped by category, not links, each with the visible "Coming soon" badge and a note that these do not work yet. They are never mixed into Featured.
+- **No catalogue counts.** Nothing says how many tools or categories exist or are available. `tests/e2e/home.mjs` checks the visible text and the static fallback; `tests/home.test.js` checks the source.
+- **Colour.** Only semantic tokens. Pear and Coral are not used on the homepage.
+- **Fonts.** Inter, Space Grotesk and one Plex Mono file load on the homepage (73,074 bytes in total, under the budget).
+- **Hooks other tests rely on.** `.hero`, `.hero-title`, `#popular .tool-card`, `.category-card h3 a`, `#recent-heading`, `#favourites-heading`, `.suggestion`, `#tool-search`.
 
 ## Requirements carried to later phases
 

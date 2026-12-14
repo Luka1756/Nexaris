@@ -1,18 +1,64 @@
-import { CATEGORIES, getPopularTools, getTool, isAvailable, toolPath } from '../tools/registry.js'
+import { CATEGORIES, TOOLS, getCategory, getPopularTools, getTool, isAvailable } from '../tools/registry.js'
 import { SITE_NAME, TAGLINE } from '../site.js'
+import { createSearch } from '../components/search.js'
 import { createToolCard } from '../components/tool-card.js'
 import { icon } from '../components/icons.js'
-import { getRecents, onStorageChange } from '../utils/storage.js'
+import { getFavourites, getRecents, onStorageChange } from '../utils/storage.js'
 import { h } from '../utils/dom.js'
 
-// The homepage is an editorial page, not a directory. It deliberately shows no catalogue counts
-// (no "N tools", no "M available"): the full list belongs to the tools directory.
+// The homepage is a tool index with a voice, not a landing page: search and working tools come first.
+// It deliberately shows no catalogue counts (no "N tools", no "M available").
+//
+// One drawn idea runs through the page: a single line that folds. It is the hero mark, the rail that links
+// the sections, and the arrow on tool rows: a file's path from input to output. See home.css.
 
-// Original geometric composition for the hero: nine square cells, decorative only.
-// The shapes are drawn in CSS (see .hero-art in layout.css), so they follow the theme tokens.
-const HERO_CELLS = ['quarter', 'disc', 'bars', 'square', 'half', 'dots', 'ring', 'triangle', 'stack']
+// Suggestions under the search. Each fills the search box with a word the registry already knows.
+const SUGGESTIONS = ['png', 'compress', 'resize', 'mp4']
 
-function createHero(featured) {
+const SVG = 'http://www.w3.org/2000/svg'
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG, tag)
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value)
+  node.append(...children)
+  return node
+}
+
+// The ribbon: a hollow stroke that runs up, turns, runs down and turns again like an N, with the diagonal
+// shown solid, as the back of the fold. Straight runs are exact; the bends are soft.
+function createRibbon() {
+  const path = 'M70 290 V120 C70 60 130 50 165 105 L285 255 C320 305 390 290 390 230 V40'
+  return svg(
+    'svg',
+    { class: 'ribbon', viewBox: '0 0 460 330', 'aria-hidden': 'true', focusable: 'false' },
+    svg('path', { class: 'ribbon-edge', d: path }),
+    svg('path', { class: 'ribbon-fill', d: path }),
+    svg('path', { class: 'ribbon-back', d: 'M165 105 L285 255' }),
+  )
+}
+
+function createHero() {
+  const search = createSearch({ variant: 'hero' })
+  const suggestions = h(
+    'div',
+    { class: 'suggestions' },
+    h('span', { class: 'suggestions-label' }, 'Try'),
+    SUGGESTIONS.map((word) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'suggestion',
+          onClick: () => {
+            const input = search.querySelector('input')
+            input.value = word
+            input.focus()
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+          },
+        },
+        word,
+      ),
+    ),
+  )
   return h(
     'section',
     { class: 'hero' },
@@ -22,59 +68,57 @@ function createHero(featured) {
       h(
         'div',
         { class: 'hero-copy' },
-        h('p', { class: 'eyebrow' }, 'Tools that run in your browser'),
         // The site name is visually hidden: the wordmark already shows it, but the heading
         // should still identify the site when read on its own (screen readers, outline views).
         h('h1', { class: 'hero-title' }, h('span', { class: 'sr-only' }, `${SITE_NAME}: `), TAGLINE),
-        h(
-          'p',
-          { class: 'lead' },
-          'Nexaris is a growing toolbox for converting, compressing, resizing and making files. Images and video work today; PDFs, audio and more are on the way.',
-        ),
-        h(
-          'div',
-          { class: 'hero-actions' },
-          h('a', { class: 'button button-primary button-large', href: '#popular' }, 'Open the toolbox', icon('ArrowRight', 18)),
-          h('a', { class: 'button button-secondary button-large', href: '#categories' }, 'Browse categories'),
-        ),
-        featured
-          ? h('p', { class: 'hero-note' }, 'Or go straight to ', h('a', { href: toolPath(featured) }, featured.name), '.')
-          : null,
+        h('p', { class: 'lead' }, 'File tools that run in your browser. Your files stay on your device.'),
+        h('div', { class: 'hero-search' }, search, suggestions),
       ),
-      h(
-        'div',
-        { class: 'hero-art', 'aria-hidden': 'true' },
-        HERO_CELLS.map((shape) => h('span', { class: `art-cell art-${shape}` })),
-      ),
+      h('div', { class: 'hero-mark' }, createRibbon()),
     ),
   )
 }
 
-function createDiscovery() {
-  // Tools that work come first; the registry's own `popular` flag decides which tools appear.
-  const tools = getPopularTools()
-  const ordered = [...tools.filter(isAvailable), ...tools.filter((tool) => !isAvailable(tool))]
+function sectionHead(id, title, extra) {
+  return h('div', { class: 'section-head' }, h('h2', { id }, title), extra)
+}
+
+// Working tools the registry marks as popular. Coming-soon tools never appear here; they have their own section.
+function createFeatured() {
+  const tools = getPopularTools().filter(isAvailable)
   return h(
     'section',
-    { class: 'section discovery', id: 'popular', 'aria-labelledby': 'popular-heading' },
+    { class: 'section featured', id: 'popular', 'aria-labelledby': 'popular-heading' },
     h(
       'div',
       { class: 'container' },
-      h(
-        'div',
-        { class: 'section-head' },
-        h(
-          'div',
-          {},
-          h('p', { class: 'eyebrow' }, 'The toolbox'),
-          h('h2', { id: 'popular-heading' }, 'Pick a tool, get it done'),
-        ),
-        h('a', { class: 'view-all', href: '/tools/' }, 'View all', icon('ArrowRight', 18)),
-      ),
-      h('div', { class: 'grid discovery-grid' }, ordered.map((tool) => createToolCard(tool, { showCategory: true }))),
+      sectionHead('popular-heading', 'Popular tools', h('a', { class: 'view-all', href: '/tools/' }, 'View all', icon('ArrowRight', 18))),
+      h('div', { class: 'tool-rows' }, tools.map((tool) => createToolCard(tool, { showCategory: true, showFormats: true }))),
     ),
   )
 }
+
+// A strip of tools that only exists when it has something in it. `pick` returns the tools to show.
+function createStrip({ className, headingId, title, pick }) {
+  const section = h('section', { class: `section strip ${className}`, 'aria-labelledby': headingId })
+  function render() {
+    const tools = pick()
+    section.hidden = tools.length === 0
+    section.replaceChildren(
+      h(
+        'div',
+        { class: 'container' },
+        sectionHead(headingId, title),
+        h('div', { class: 'tool-rows' }, tools.map((tool) => createToolCard(tool))),
+      ),
+    )
+  }
+  render()
+  onStorageChange(render)
+  return section
+}
+
+const availableTools = (ids) => ids.map(getTool).filter((tool) => tool && isAvailable(tool))
 
 function createCategories() {
   return h(
@@ -83,11 +127,7 @@ function createCategories() {
     h(
       'div',
       { class: 'container' },
-      h(
-        'div',
-        { class: 'section-head' },
-        h('div', {}, h('p', { class: 'eyebrow' }, 'Three ways in'), h('h2', { id: 'categories-heading' }, 'Start with what you want to do')),
-      ),
+      sectionHead('categories-heading', 'Browse by task'),
       h(
         'div',
         { class: 'category-row' },
@@ -95,10 +135,9 @@ function createCategories() {
           h(
             'article',
             { class: `category-card category-${category.id}` },
-            h('span', { class: 'category-art', 'aria-hidden': 'true' }),
+            h('span', { class: 'category-icon', 'aria-hidden': 'true' }, icon(category.icon, 22)),
             h('h3', {}, h('a', { href: category.path }, category.name)),
             h('p', { class: 'category-note' }, category.description),
-            h('span', { class: 'category-go', 'aria-hidden': 'true' }, 'Explore', icon('ArrowRight', 18)),
           ),
         ),
       ),
@@ -106,24 +145,46 @@ function createCategories() {
   )
 }
 
-const STEPS = [
-  ['Choose a tool', 'Pick the one that matches the job, or search from the top of any page.'],
-  ['Add your files', 'Drag them in or choose them from your device. Set options if the tool has any.'],
-  ['Download the result', 'Check the result, then save it. Nothing needs an account.'],
-]
-
-function createHowItWorks() {
+// Working tools that are not featured above.
+function createMore() {
+  const featured = new Set(getPopularTools().map((tool) => tool.id))
+  const tools = TOOLS.filter((tool) => isAvailable(tool) && !featured.has(tool.id))
+  if (tools.length === 0) return null
   return h(
     'section',
-    { class: 'section how', 'aria-labelledby': 'how-heading' },
+    { class: 'section more', 'aria-labelledby': 'more-heading' },
     h(
       'div',
-      { class: 'container how-inner' },
-      h('div', { class: 'how-intro' }, h('p', { class: 'eyebrow' }, 'How it works'), h('h2', { id: 'how-heading' }, 'Three steps, no detours')),
+      { class: 'container' },
+      sectionHead('more-heading', 'More tools'),
+      h('div', { class: 'tool-rows' }, tools.map((tool) => createToolCard(tool, { showCategory: true, showFormats: true }))),
+    ),
+  )
+}
+
+// Everything that is listed but not built yet, kept apart from the working tools and grouped by category.
+function createComingSoon() {
+  const groups = CATEGORIES.map((category) => ({ category, tools: TOOLS.filter((tool) => tool.category === category.id && !isAvailable(tool)) })).filter((group) => group.tools.length)
+  if (groups.length === 0) return null
+  return h(
+    'section',
+    { class: 'section coming-soon', id: 'coming-soon', 'aria-labelledby': 'soon-heading' },
+    h(
+      'div',
+      { class: 'container' },
+      sectionHead('soon-heading', 'Coming soon'),
+      h('p', { class: 'soon-note' }, 'These are planned and do not work yet.'),
       h(
-        'ol',
-        { class: 'steps' },
-        STEPS.map(([title, text]) => h('li', {}, h('h3', {}, title), h('p', {}, text))),
+        'div',
+        { class: 'soon-groups' },
+        groups.map(({ category, tools }) =>
+          h(
+            'div',
+            { class: 'soon-group' },
+            h('h3', {}, getCategory(category.id).name),
+            h('ul', {}, tools.map((tool) => h('li', {}, h('span', { class: 'soon-name' }, tool.name), h('span', { class: 'badge' }, 'Coming soon')))),
+          ),
+        ),
       ),
     ),
   )
@@ -136,88 +197,31 @@ function createPrivacy() {
     h(
       'div',
       { class: 'container' },
+      h('h2', { id: 'privacy-heading' }, 'Your files stay on your device'),
       h(
-        'div',
-        { class: 'privacy-panel' },
-        h('span', { class: 'privacy-icon', 'aria-hidden': 'true' }, icon('ShieldCheck', 28)),
-        h(
-          'div',
-          {},
-          h('h2', { id: 'privacy-heading' }, 'Your files stay on your device'),
-          h(
-            'p',
-            {},
-            'The tools that are available today read and process your files in your browser. Nothing is uploaded to a server. If a tool ever needs to send data anywhere, it says exactly what is sent and why before you use it.',
-          ),
-        ),
+        'p',
+        {},
+        'The tools that work today run inside your browser, and your files are not uploaded. If a tool ever needs to send something, it will say what and why before you use it.',
       ),
     ),
   )
-}
-
-function createClosing(featured) {
-  return h(
-    'section',
-    { class: 'section closing', 'aria-labelledby': 'closing-heading' },
-    h(
-      'div',
-      { class: 'container closing-inner' },
-      h(
-        'div',
-        { class: 'closing-body' },
-        h('h2', { id: 'closing-heading', class: 'closing-title' }, 'Make something small, quickly.'),
-        h(
-          'div',
-          { class: 'hero-actions' },
-          featured
-            ? h('a', { class: 'button button-primary button-large', href: toolPath(featured) }, `Open ${featured.name}`, icon('ArrowRight', 18))
-            : null,
-          h('a', { class: 'button button-secondary button-large', href: '/tools/' }, 'View all tools'),
-        ),
-        h(
-          'p',
-          { class: 'closing-note' },
-          'Nexaris is in early development. Tools are released one at a time, and anything marked “Coming soon” is not available yet.',
-        ),
-      ),
-    ),
-  )
-}
-
-// Shown only after a tool has actually been used in this browser. Never pre-filled.
-function createRecentSection() {
-  const section = h('section', { class: 'section recent', 'aria-labelledby': 'recent-heading' })
-
-  function render() {
-    const tools = getRecents().map(getTool).filter((tool) => tool && isAvailable(tool))
-    section.hidden = tools.length === 0
-    section.replaceChildren(
-      h(
-        'div',
-        { class: 'container' },
-        h('div', { class: 'section-head' }, h('h2', { id: 'recent-heading' }, 'Recently used')),
-        h('div', { class: 'grid' }, tools.map((tool) => createToolCard(tool))),
-      ),
-    )
-  }
-
-  render()
-  onStorageChange(render)
-  return section
 }
 
 export function renderHomePage() {
-  // The tool the page points at directly: the first popular tool that really works.
-  const featured = getPopularTools().find(isAvailable)
   return h(
     'div',
     { class: 'home' },
-    createHero(featured),
-    createRecentSection(),
-    createDiscovery(),
-    createCategories(),
-    createHowItWorks(),
-    createPrivacy(),
-    createClosing(featured),
+    createHero(),
+    h(
+      'div',
+      { class: 'home-flow' },
+      createFeatured(),
+      createStrip({ className: 'favourites', headingId: 'favourites-heading', title: 'Your favourites', pick: () => availableTools(getFavourites()) }),
+      createStrip({ className: 'recent', headingId: 'recent-heading', title: 'Recently used', pick: () => availableTools(getRecents()) }),
+      createCategories(),
+      createMore(),
+      createComingSoon(),
+      createPrivacy(),
+    ),
   )
 }

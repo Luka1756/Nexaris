@@ -92,6 +92,12 @@ const PAIRS = [
   ['--focus', '--surface', 3, 'focus ring on cards'],
   ['--focus', '--surface-2', 3, 'focus ring on hovered areas'],
   ['--accent', '--bg', 3, 'selected control against the page (theme toggle, stars)'],
+  ['--secondary', '--bg', 4.5, 'secondary accent text'],
+  ['--secondary', '--surface', 4.5, 'secondary accent text on cards'],
+  ['--secondary', '--surface-2', 4.5, 'secondary accent text on hovered areas'],
+  ['--secondary', '--accent-soft', 4.5, 'secondary accent text on a tinted background'],
+  ['--secondary-hover', '--bg', 4.5, 'secondary accent hover'],
+  ['--secondary-hover', '--surface', 4.5, 'secondary accent hover on cards'],
 ]
 
 for (const theme of ['light', 'dark']) {
@@ -111,9 +117,12 @@ for (const theme of ['light', 'dark']) {
 test('the primitives are exactly the approved Nexaris palette', () => {
   const palette = {
     '--plum': '#21172f',
-    '--plum-deep': '#2e2340',
+    '--obsidian': '#0b0a10',
+    '--obsidian-raised': '#13111b',
+    '--obsidian-sunken': '#1c1828',
+    '--electric': '#9166ff',
     '--violet': '#7045c5',
-    '--lavender': '#b69ae8',
+    '--lavender': '#c4b5fd',
     '--mist': '#f0eaf6',
     '--pear': '#d5f078',
     '--coral': '#f18b79',
@@ -121,12 +130,16 @@ test('the primitives are exactly the approved Nexaris palette', () => {
   for (const [name, hex] of Object.entries(palette)) assert.equal(light.get(name)?.toLowerCase(), hex, name)
 })
 
-test('Light is built on Lilac Mist and Dark on Midnight Plum', () => {
+// Requirement change (redesign Phase 3 revision): Dark is near-black obsidian with an Electric Violet accent and a
+// Lavender secondary, replacing Midnight Plum and a Lavender accent. Light is unchanged.
+test('Light is built on Lilac Mist and Dark on Obsidian', () => {
   assert.equal(themes.light('--bg').toLowerCase(), '#f0eaf6')
-  assert.equal(themes.dark('--bg').toLowerCase(), '#21172f')
-  assert.equal(themes.dark('--surface').toLowerCase(), '#2e2340')
+  assert.equal(themes.dark('--bg').toLowerCase(), '#0b0a10')
+  assert.equal(themes.dark('--surface').toLowerCase(), '#13111b')
+  assert.equal(themes.dark('--surface-2').toLowerCase(), '#1c1828')
   assert.equal(themes.light('--accent').toLowerCase(), '#7045c5', 'Royal Violet carries Light')
-  assert.equal(themes.dark('--accent').toLowerCase(), '#b69ae8', 'Lavender carries Dark')
+  assert.equal(themes.dark('--accent').toLowerCase(), '#9166ff', 'Electric Violet carries Dark')
+  assert.equal(themes.dark('--secondary').toLowerCase(), '#c4b5fd', 'Lavender is the secondary accent in Dark')
 })
 
 test('the System dark block and the chosen Dark block define exactly the same tokens', () => {
@@ -140,7 +153,7 @@ test('both themes define every semantic token, so none falls back to the other t
     assert.doesNotThrow(() => themes.dark(name), `dark cannot resolve ${name}`)
   }
   // Tokens a dark theme must set itself, because the light value would be wrong there.
-  for (const name of ['--bg', '--surface', '--surface-2', '--border', '--border-strong', '--text', '--text-muted', '--accent', '--accent-hover', '--accent-soft', '--on-accent', '--focus', '--danger', '--danger-soft', '--success', '--success-soft', '--warning', '--warning-soft', '--shadow', '--scrim']) {
+  for (const name of ['--bg', '--surface', '--surface-2', '--border', '--border-strong', '--text', '--text-muted', '--accent', '--accent-hover', '--accent-soft', '--on-accent', '--secondary', '--secondary-hover', '--focus', '--danger', '--danger-soft', '--success', '--success-soft', '--warning', '--warning-soft', '--shadow', '--scrim']) {
     assert.ok(darkChosen.has(name), `dark does not override ${name}`)
   }
 })

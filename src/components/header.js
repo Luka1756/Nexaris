@@ -58,7 +58,8 @@ export function createHeader(page) {
     icon('Menu', 20),
   )
 
-  const search = createSearch()
+  // The homepage carries the one search in its hero, so the header omits it there (ids must stay unique).
+  const search = page.id === 'home' ? null : createSearch()
   const header = h('header', { class: 'site-header' }, h('div', { class: 'container header-inner' }, createWordmark(), search, toggle, menu))
 
   const isOpen = () => menu.classList.contains('is-open')
@@ -81,7 +82,7 @@ export function createHeader(page) {
   header.addEventListener('focusout', (event) => {
     if (isOpen() && event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) setOpen(false)
   })
-  search.addEventListener('focusin', () => setOpen(false))
+  search?.addEventListener('focusin', () => setOpen(false))
   document.addEventListener('click', (event) => {
     // composedPath, not contains(target): the toggle swaps its icon, so the clicked node may already be detached.
     if (isOpen() && !event.composedPath().includes(header)) setOpen(false)

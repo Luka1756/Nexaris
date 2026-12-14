@@ -48,7 +48,7 @@ export function createFavouriteButton(tool) {
  * text with a badge and are never linked. Both can be favourited.
  * `level` is the heading level for the title (2 or 3), chosen by the surrounding page.
  */
-export function createToolCard(tool, { level = 3, showCategory = false } = {}) {
+export function createToolCard(tool, { level = 3, showCategory = false, showFormats = false } = {}) {
   const available = isAvailable(tool)
   const title = available ? h('a', { href: toolPath(tool) }, tool.name) : tool.name
   const category = getCategory(tool.category)
@@ -59,12 +59,17 @@ export function createToolCard(tool, { level = 3, showCategory = false } = {}) {
     h('div', { class: 'tool-card-icon' }, icon(tool.icon, 22)),
     h(`h${level}`, { class: 'tool-card-title' }, title),
     h('p', { class: 'tool-card-description' }, tool.description),
+    showFormats && available && tool.formats?.length
+      ? h('ul', { class: 'format-list', 'aria-label': 'Works with' }, tool.formats.map((format) => h('li', {}, format)))
+      : null,
     h(
       'div',
       { class: 'tool-card-meta' },
       available ? null : h('span', { class: 'badge' }, 'Coming soon'),
       showCategory ? h('span', {}, category.name) : null,
     ),
+    // The arrow that marks a row as a way in (home page rows only; decorative).
+    showFormats && available ? h('span', { class: 'row-go', 'aria-hidden': 'true' }, icon('ArrowRight', 18)) : null,
     createFavouriteButton(tool),
   )
 }

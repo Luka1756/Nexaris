@@ -9,7 +9,7 @@ import { showToast } from './toast.js'
  * Keys: ArrowUp/Down to move, Enter to open (or the first available match),
  * Escape to close then clear, "/" anywhere on the page to focus.
  */
-export function createSearch() {
+export function createSearch({ variant = 'header' } = {}) {
   let results = []
   let activeIndex = -1
 
@@ -18,7 +18,7 @@ export function createSearch() {
     class: 'search-input',
     type: 'text',
     role: 'combobox',
-    placeholder: 'Search tools',
+    placeholder: variant === 'hero' ? 'Search by tool, format or task' : 'Search tools',
     autocomplete: 'off',
     spellcheck: 'false',
     maxlength: '80',
@@ -34,7 +34,7 @@ export function createSearch() {
   const status = h('div', { class: 'sr-only', role: 'status' })
   const root = h(
     'div',
-    { class: 'search header-search', role: 'search' },
+    { class: variant === 'hero' ? 'search search-hero' : 'search header-search', role: 'search' },
     h('label', { class: 'sr-only', for: 'tool-search' }, 'Search tools'),
     h(
       'div',

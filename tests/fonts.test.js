@@ -18,12 +18,12 @@ test('exactly the three approved font files ship, as WOFF2', () => {
   for (const file of files) assert.equal(readFileSync(new URL(file, fontDir)).toString('latin1', 0, 4), 'wOF2', file)
 })
 
-test('font payload stays lean (measured: 85,252 bytes in total)', () => {
+test('font payload stays lean (measured: 73,074 bytes in total)', () => {
   const sizes = Object.fromEntries(files.map((f) => [f, statSync(new URL(f, fontDir)).size]))
-  assert.ok(sizes['inter-latin-wght-normal.woff2'] < 55_000, JSON.stringify(sizes))
+  assert.ok(sizes['inter-latin-wght-normal.woff2'] < 40_000, JSON.stringify(sizes))
   assert.ok(sizes['space-grotesk-latin-wght-normal.woff2'] < 30_000, JSON.stringify(sizes))
   assert.ok(sizes['ibm-plex-mono-latin-400-normal.woff2'] < 20_000, JSON.stringify(sizes))
-  assert.ok(Object.values(sizes).reduce((a, b) => a + b, 0) < 100_000, 'total under 100 kB')
+  assert.ok(Object.values(sizes).reduce((a, b) => a + b, 0) < 80_000, 'total under 80 kB (the homepage budget, now that IBM Plex Mono loads there too)')
 })
 
 test('every font is the expected family and covers the Latin characters the site shows', () => {

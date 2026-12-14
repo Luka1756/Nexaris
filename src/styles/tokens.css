@@ -5,7 +5,8 @@
  *   2. Semantic tokens: what a colour is FOR (--bg, --text, --accent...). Defined once per theme.
  *   3. Scales: type, space, radius and motion, shared by both themes.
  *
- * Themes. Light is the default. Dark applies when <html data-theme="dark"> is set (the user chose
+ * Themes. The design is Dark first (near-black obsidian, electric violet, lavender); Light and System remain.
+ * With no saved choice the operating system decides (System). Dark applies when <html data-theme="dark"> is set (the user chose
  * Dark) or, with no choice saved (System), when the operating system prefers dark. The dark block
  * therefore appears twice, and tests/theme-tokens.test.js fails if the two copies ever differ.
  * <html data-theme="light"> pins Light even when the system prefers dark.
@@ -21,10 +22,13 @@
 
 :root {
   /* 1. Primitives (the Nexaris palette) */
-  --plum: #21172f; /* Midnight Plum */
-  --plum-deep: #2e2340; /* Deep Surface */
+  --plum: #21172f; /* Midnight Plum: text in Light */
+  --obsidian: #0b0a10; /* page base in Dark */
+  --obsidian-raised: #13111b; /* raised surfaces in Dark */
+  --obsidian-sunken: #1c1828; /* hovered and sunken areas in Dark */
+  --electric: #9166ff; /* Electric Violet: the accent in Dark */
   --violet: #7045c5; /* Royal Violet */
-  --lavender: #b69ae8; /* Lavender */
+  --lavender: #c4b5fd; /* Lavender: the secondary accent in Dark, for text and icons */
   --mist: #f0eaf6; /* Lilac Mist */
   --pear: #d5f078; /* Electric Pear */
   --coral: #f18b79; /* Soft Coral */
@@ -77,6 +81,8 @@
   --accent-hover: #5b34a8;
   --accent-soft: #ede5f8; /* tinted background for selected or current items */
   --on-accent: #ffffff;
+  --secondary: #62499f; /* the lavender family, as text and icons (Light needs a deeper value) */
+  --secondary-hover: #4f2c93;
   --focus: var(--violet);
 
   /* Decorative fills only in light mode (see the rules above). */
@@ -101,34 +107,36 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: var(--plum);
-  --surface: var(--plum-deep);
-  --surface-2: #3a2d50;
-  --border: #4a3b63;
-  --border-strong: #8c79b0;
-  --text: var(--mist);
-  --text-muted: #c2b6d6;
+  --bg: var(--obsidian);
+  --surface: var(--obsidian-raised);
+  --surface-2: var(--obsidian-sunken);
+  --border: #2b2738;
+  --border-strong: #7d759c;
+  --text: #f4f2fa;
+  --text-muted: #b3adc8;
 
-  --accent: var(--lavender);
-  --accent-hover: #cdb8f2;
-  --accent-soft: #3b2d58;
-  --on-accent: var(--plum);
-  --focus: var(--pear);
+  --accent: var(--electric);
+  --accent-hover: #a58aff;
+  --accent-soft: #1d1538;
+  --on-accent: var(--obsidian);
+  --secondary: var(--lavender);
+  --secondary-hover: #d9cffe;
+  --focus: #e4dcff;
 
   --highlight: var(--pear);
   --on-highlight: var(--plum);
   --accent-2: var(--coral);
   --on-accent-2: var(--plum);
 
-  --danger: var(--coral);
-  --danger-soft: #3f2530;
-  --success: #8fdda6;
-  --success-soft: #1f3a33;
+  --danger: #ff8a8a;
+  --danger-soft: #3a2029;
+  --success: #7ee2a1;
+  --success-soft: #17302a;
   --warning: #f2c46d;
-  --warning-soft: #3f3322;
+  --warning-soft: #392f1d;
 
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --scrim: rgba(10, 6, 16, 0.7);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --scrim: rgba(5, 4, 8, 0.75);
 }
 
 /* System (the default): follow the operating system unless a theme was chosen. */
@@ -136,34 +144,36 @@
   :root:not([data-theme]) {
     color-scheme: dark;
 
-    --bg: var(--plum);
-    --surface: var(--plum-deep);
-    --surface-2: #3a2d50;
-    --border: #4a3b63;
-    --border-strong: #8c79b0;
-    --text: var(--mist);
-    --text-muted: #c2b6d6;
+    --bg: var(--obsidian);
+    --surface: var(--obsidian-raised);
+    --surface-2: var(--obsidian-sunken);
+    --border: #2b2738;
+    --border-strong: #7d759c;
+    --text: #f4f2fa;
+    --text-muted: #b3adc8;
 
-    --accent: var(--lavender);
-    --accent-hover: #cdb8f2;
-    --accent-soft: #3b2d58;
-    --on-accent: var(--plum);
-    --focus: var(--pear);
+    --accent: var(--electric);
+    --accent-hover: #a58aff;
+    --accent-soft: #1d1538;
+    --on-accent: var(--obsidian);
+    --secondary: var(--lavender);
+    --secondary-hover: #d9cffe;
+    --focus: #e4dcff;
 
     --highlight: var(--pear);
     --on-highlight: var(--plum);
     --accent-2: var(--coral);
     --on-accent-2: var(--plum);
 
-    --danger: var(--coral);
-    --danger-soft: #3f2530;
-    --success: #8fdda6;
-    --success-soft: #1f3a33;
+    --danger: #ff8a8a;
+    --danger-soft: #3a2029;
+    --success: #7ee2a1;
+    --success-soft: #17302a;
     --warning: #f2c46d;
-    --warning-soft: #3f3322;
+    --warning-soft: #392f1d;
 
-    --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    --scrim: rgba(10, 6, 16, 0.7);
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --scrim: rgba(5, 4, 8, 0.75);
   }
 }
 

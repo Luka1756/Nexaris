@@ -29,7 +29,7 @@ try {
   }
   const axe = async (page, label) => {
     // Let colour transitions finish: axe would otherwise read a half-blended colour from a button that was just pressed.
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === 'finished'))
     await page.evaluate(axeSource)
     const violations = await page.evaluate(async () =>
       (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].target}`),
@@ -49,7 +49,10 @@ try {
     const links = await page.locator('.site-nav a').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')]))
     check('desktop: nav labels and destinations', JSON.stringify(links) === JSON.stringify([['Home', '/'], ['Convert', '/convert/'], ['Edit', '/edit/'], ['Create', '/create/'], ['Favourites', '/favourites/'], ['All Tools', '/tools/']]), JSON.stringify(links))
     check('desktop: Home is the current page', (await page.locator('.site-nav a[aria-current=page]').textContent()) === 'Home')
-    check('desktop: search and theme selector are in the header', (await page.locator('.site-header #tool-search').isVisible()) && (await page.locator('.site-header [data-testid=theme-toggle]').isVisible()))
+    // Phase 3 revision: the homepage's only search is the hero's, so the header omits its own there (checked on /convert/ too).
+    check('desktop: the homepage header has the theme selector, and its one search is in the hero', (await page.locator('.site-header [data-testid=theme-toggle]').isVisible()) && (await page.locator('.site-header #tool-search').count()) === 0 && (await page.locator('.hero #tool-search').isVisible()))
+    const inner = await open('/convert/')
+    check('desktop: other pages keep search and theme selector in the header', (await inner.locator('.site-header #tool-search').isVisible()) && (await inner.locator('.site-header [data-testid=theme-toggle]').isVisible()))
     check('desktop: theme option labels are hidden (icons only, each still named)', !(await page.locator('.theme-option-label').first().isVisible()) && (await page.locator('[data-testid=theme-option-dark]').getAttribute('aria-label')) === 'Dark theme')
     check('desktop: the "/" hint is shown and hidden from assistive technology', (await page.locator('.search-hint').isVisible()) && (await page.locator('.search-hint').getAttribute('aria-hidden')) === 'true')
     check('desktop: header is one row', (await page.locator('.site-header').evaluate((e) => e.getBoundingClientRect().height)) < 90)
@@ -254,7 +257,8 @@ try {
     await page.evaluate(() => localStorage.removeItem('nexaris:theme'))
     await page.reload()
     await page.waitForSelector('.site-header')
-    check('System theme: header follows the operating system (dark)', (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(33, 23, 47)')
+    // Dark is Obsidian since the Phase 3 revision (was Midnight Plum).
+    check('System theme: header follows the operating system (dark)', (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(11, 10, 16)')
     await page.context_.close()
   }
   {

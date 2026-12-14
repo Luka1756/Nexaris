@@ -11,7 +11,7 @@ const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../d
 const { check, report } = createRecorder()
 let exitCode = 1
 
-const PLUM = 'rgb(33, 23, 47)'
+const OBSIDIAN = 'rgb(11, 10, 16)' // Phase 3 revision: Dark is near-black obsidian (was Obsidian)
 const MIST = 'rgb(240, 234, 246)'
 
 try {
@@ -47,7 +47,7 @@ try {
   }
   const axe = async (page, label) => {
     // Let colour transitions finish: axe would otherwise read a half-blended colour from a button that was just pressed.
-    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === 'finished'))
     await page.evaluate(axeSource)
     const violations = await page.evaluate(async () =>
       (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].target}`),
@@ -79,7 +79,9 @@ try {
     await page.evaluate(() => document.fonts.ready)
     const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')))
     check('Inter and Space Grotesk are loaded on the home page', loaded.includes('Inter') && loaded.includes('Space Grotesk'), loaded.join())
-    check('IBM Plex Mono is not downloaded on the home page', !loaded.includes('IBM Plex Mono') && !page.fonts.some((f) => /plex/.test(f.url)), JSON.stringify(page.fonts))
+    // Requirement change (Phase 3 revision): the homepage shows format chips and search suggestions in IBM Plex Mono, so it loads
+    // on the home page (still self-hosted, one 400-weight file). The shell on other pages stays Inter-only (checked below).
+    check('IBM Plex Mono is loaded on the home page for formats, from this site only', loaded.includes('IBM Plex Mono') && page.fonts.filter((f) => /plex/.test(f.url)).length === 1, JSON.stringify(page.fonts))
     check('font files are served 200 as font/woff2', page.fonts.length >= 2 && page.fonts.every((f) => f.status === 200 && f.type === 'font/woff2'), JSON.stringify(page.fonts))
     check('the body uses Inter and headings use Space Grotesk', await page.evaluate(() => getComputedStyle(document.body).fontFamily.startsWith('Inter') && getComputedStyle(document.querySelector('h1')).fontFamily.startsWith('"Space Grotesk"')))
     check('the wordmark uses Space Grotesk', await page.evaluate(() => getComputedStyle(document.querySelector('.wordmark')).fontFamily.startsWith('"Space Grotesk"')))
@@ -104,10 +106,10 @@ try {
     check('no saved choice: no data-theme, System is selected', (await themeAttr(light)) === null && (await pressed(light)) === 'system' && (await stored(light)) === null)
     check('System with a light OS shows the Lilac Mist background', (await bodyBg(light)) === MIST, await bodyBg(light))
     await light.emulateMedia({ colorScheme: 'dark' })
-    check('and follows the OS live to Midnight Plum, without reloading', (await bodyBg(light)) === PLUM && (await themeAttr(light)) === null, await bodyBg(light))
+    check('and follows the OS live to Obsidian, without reloading', (await bodyBg(light)) === OBSIDIAN && (await themeAttr(light)) === null, await bodyBg(light))
     await light.context_.close()
     const dark = await open('/', { colorScheme: 'dark' })
-    check('System with a dark OS shows Midnight Plum', (await bodyBg(dark)) === PLUM, await bodyBg(dark))
+    check('System with a dark OS shows Obsidian', (await bodyBg(dark)) === OBSIDIAN, await bodyBg(dark))
     await dark.context_.close()
   }
 
@@ -118,26 +120,26 @@ try {
     check('the toggle is a labelled group of three buttons', (await toggle.getAttribute('role')) === 'group' && (await toggle.getAttribute('aria-label')) === 'Theme' && (await toggle.locator('button').count()) === 3)
     check('the buttons are named Light theme, Dark theme and System theme', (await toggle.locator('button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))).join() === 'Light theme,Dark theme,System theme')
     await choose(page, 'dark')
-    check('choosing Dark on a light OS: data-theme, saved, dark background', (await themeAttr(page)) === 'dark' && (await stored(page)) === 'dark' && (await bodyBg(page)) === PLUM && (await pressed(page)) === 'dark')
+    check('choosing Dark on a light OS: data-theme, saved, dark background', (await themeAttr(page)) === 'dark' && (await stored(page)) === 'dark' && (await bodyBg(page)) === OBSIDIAN && (await pressed(page)) === 'dark')
     await page.reload()
     await page.waitForSelector('.site-header')
-    check('Dark persists across a reload', (await themeAttr(page)) === 'dark' && (await bodyBg(page)) === PLUM && (await pressed(page)) === 'dark')
+    check('Dark persists across a reload', (await themeAttr(page)) === 'dark' && (await bodyBg(page)) === OBSIDIAN && (await pressed(page)) === 'dark')
     await page.goto(site.url + '/edit/')
     await page.waitForSelector('.site-header')
-    check('and across pages', (await themeAttr(page)) === 'dark' && (await bodyBg(page)) === PLUM)
+    check('and across pages', (await themeAttr(page)) === 'dark' && (await bodyBg(page)) === OBSIDIAN)
     await choose(page, 'light')
     check('choosing Light: pinned light', (await themeAttr(page)) === 'light' && (await stored(page)) === 'light' && (await bodyBg(page)) === MIST)
     await page.emulateMedia({ colorScheme: 'dark' })
     check('Light stays Light when the OS is dark', (await bodyBg(page)) === MIST)
     await choose(page, 'system')
-    check('choosing System removes the saved choice and follows the OS again', (await stored(page)) === null && (await themeAttr(page)) === null && (await bodyBg(page)) === PLUM && (await pressed(page)) === 'system')
+    check('choosing System removes the saved choice and follows the OS again', (await stored(page)) === null && (await themeAttr(page)) === null && (await bodyBg(page)) === OBSIDIAN && (await pressed(page)) === 'system')
     await page.context_.close()
   }
 
   // ── 5. No flash: the saved theme is applied before the app script runs
   {
     const page = await open('/', { colorScheme: 'light', blockApp: true, init: () => localStorage.setItem('nexaris:theme', 'dark') })
-    check('with the app script blocked, the head script alone sets Dark and the dark background', (await themeAttr(page)) === 'dark' && (await bodyBg(page)) === PLUM, `${await themeAttr(page)} ${await bodyBg(page)}`)
+    check('with the app script blocked, the head script alone sets Dark and the dark background', (await themeAttr(page)) === 'dark' && (await bodyBg(page)) === OBSIDIAN, `${await themeAttr(page)} ${await bodyBg(page)}`)
     await page.context_.close()
     const sys = await open('/', { colorScheme: 'light', blockApp: true })
     check('with nothing saved the head script leaves System alone', (await themeAttr(sys)) === null && (await bodyBg(sys)) === MIST)
@@ -163,7 +165,7 @@ try {
 
     const blocked = await open('/', { colorScheme: 'light', init: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked') } }) } })
     await choose(blocked, 'dark')
-    check('with storage blocked the choice still applies now', (await themeAttr(blocked)) === 'dark' && (await bodyBg(blocked)) === PLUM)
+    check('with storage blocked the choice still applies now', (await themeAttr(blocked)) === 'dark' && (await bodyBg(blocked)) === OBSIDIAN)
     check('and the user is told it could not be saved', /could not be saved/.test(await blocked.locator('.toast').innerText()))
     check('without any script errors', blocked.errors.length === 0, blocked.errors.join('; '))
     await blocked.context_.close()

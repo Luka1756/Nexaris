@@ -15,6 +15,8 @@
 //            shown under the tool and in the static HTML. At least one step is required.
 //   privacy: optional replacement for the default "processed in your browser" note. Set it if a
 //            tool ever sends data anywhere, and say exactly what is sent and why.
+//   formats: optional list of the file formats the tool works with, shown as small labels on the homepage
+//            (for example ['PNG', 'WebP']). Only claim formats the tool really handles.
 // The tool itself lives in src/tools/<category>/<id>.js (see docs/tool-foundation.md).
 
 export const CATEGORIES = [
@@ -58,6 +60,7 @@ export const TOOLS = [
     keywords: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'format', 'photo', 'picture'],
     popular: true,
     status: 'available',
+    formats: ['PNG', 'JPG', 'WebP', 'AVIF', 'GIF'],
     help: {
       steps: [
         'Add one or more images by dragging them in or choosing them from your device.',
@@ -140,6 +143,7 @@ export const TOOLS = [
     keywords: ['compress', 'optimise', 'optimize', 'smaller', 'size', 'jpg', 'webp'],
     popular: true,
     status: 'available',
+    formats: ['JPG', 'PNG', 'WebP'],
     help: {
       steps: [
         'Add one or more images by dragging them in or choosing them from your device.',
@@ -185,6 +189,7 @@ export const TOOLS = [
     keywords: ['video', 'compress', 'smaller', 'size', 'mp4', 'webm', 'shrink', 'resize'],
     popular: false,
     status: 'available',
+    formats: ['MP4', 'WebM'],
     help: {
       steps: [
         'Add an MP4 or WebM video by dragging it in or choosing it from your device.',
@@ -223,6 +228,7 @@ export const TOOLS = [
     keywords: ['resize', 'scale', 'dimensions', 'width', 'height', 'pixels'],
     popular: true,
     status: 'available',
+    formats: ['PNG', 'JPG', 'WebP', 'AVIF', 'GIF'],
     help: {
       steps: [
         'Add one or more images by dragging them in or choosing them from your device.',
