@@ -66,7 +66,7 @@ try {
     check('IBM Plex Mono is not preloaded', !/rel="preload"[^>]*plex/i.test(head))
     check('colour-scheme and theme-color metas are present', head.includes('name="color-scheme" content="light dark"') && (head.match(/name="theme-color"/g) ?? []).length === 2)
     const favicon = await readFile(path.join(DIST, 'favicon.svg'), 'utf8')
-    check('the favicon is the new SVG mark in the palette colours', favicon.includes('#21172F') && favicon.includes('#B69AE8') && favicon.includes('#D5F078') && !favicon.includes('#0e7490'))
+    check('the favicon is the ribbon N in obsidian, violet and lavender (no plum or pear)', favicon.includes('#0b0a10') && favicon.includes('#9166ff') && favicon.includes('#c4b5fd') && !/#21172f|#b69ae8|#d5f078/i.test(favicon) && !favicon.includes('#0e7490'))
     for (const route of ['index.html', 'edit/index.html', 'tools/image-converter/index.html', 'licenses/index.html', '404.html']) {
       const text = await readFile(path.join(DIST, route), 'utf8')
       check(`${route}: has the boot script and the title`, text.includes("localStorage.getItem('nexaris:theme')") && /<title>[^<]*Nexaris[^<]*<\/title>/.test(text))

@@ -90,7 +90,9 @@ All three fonts are SIL OFL 1.1. `/licenses/` (`src/pages/licenses.js`, data in 
 
 ## Favicon
 
-`public/favicon.svg`: a Midnight Plum square with a Lavender "N" and an Electric Pear dot (Phase 1; to be aligned with the obsidian and violet identity separately).
+The mark is the homepage ribbon's path (same curves and fold) as solid strokes, because the hollow outline turns to mush at 16 px: a violet (`#9166ff`) ribbon with the diagonal fold in lavender (`#c4b5fd`) on a rounded obsidian (`#0b0a10`) tile. The tile keeps it legible on both light and dark browser chrome; the corners are transparent.
+
+Files in `public/`: `favicon.svg` (the source), `favicon.ico` (16, 32, 48), `apple-touch-icon.png` (180, full-bleed because iOS rounds and fills transparency), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (smaller mark inside the safe zone) and `site.webmanifest`. All are linked from `index.html`, so every page gets them. The PNGs and ICO were rendered once from the SVG geometry (`rsvg-convert` and Pillow); nothing is generated at build time and no dependency was added. If the mark changes, re-render them from the SVG. The `theme-color` meta for dark is `#0b0a10`.
 
 ## Site shell (header, navigation, search, footer)
 

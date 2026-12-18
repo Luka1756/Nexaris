@@ -34,7 +34,7 @@ function renderHead(page, siteUrl) {
     `<script>${THEME_BOOT_SCRIPT}</script>`,
     '<meta name="color-scheme" content="light dark" />',
     '<meta name="theme-color" content="#f0eaf6" media="(prefers-color-scheme: light)" />',
-    '<meta name="theme-color" content="#21172f" media="(prefers-color-scheme: dark)" />',
+    '<meta name="theme-color" content="#0b0a10" media="(prefers-color-scheme: dark)" />',
     ...PRELOADED_FONTS.map((file) => `<link rel="preload" href="/fonts/${file}" as="font" type="font/woff2" crossorigin />`),
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(page.description)}" />`,
